@@ -1,0 +1,17 @@
+/* WebD와 H2A 계층 행의 선택·호버·키보드 포커스 */
+.tree-item[aria-selected="true"] > .tree-row {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+  font-weight: 600;
+}
+.tree-item[aria-selected="true"] > .tree-row:hover {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.tree-item[aria-selected="true"] > .tree-row .tree-icon { opacity: 1; }
+
+.tree-row:has(> .tree-pick:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.tree-row > .tree-pick:focus-visible { outline: none; }
+.tree-row > :is(.tree-eye, .tree-toggle):focus-visible { outline-offset: -2px; }

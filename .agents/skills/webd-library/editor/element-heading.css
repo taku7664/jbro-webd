@@ -1,0 +1,4 @@
+.ctx-heading { display:flex; align-items:center; gap:7px; margin:0 4px 3px; padding:4px 3px; border-bottom:1px solid var(--line); }
+.ctx-heading strong { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:600 12px/1.5 var(--mono); }
+.ctx-warning { display:inline-grid; place-items:center; flex:none; width:28px; height:28px; padding:0; border:0; border-radius:4px; background:transparent; color:var(--accent); cursor:help; }
+.ctx-warning:hover { background:var(--bg); }

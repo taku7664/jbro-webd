@@ -1,3 +1,4 @@
+import { stateShapes } from "./state-icons.mjs";
 // icons.mjs — 편집기 도구 아이콘. 24 격자, 선 1.75, currentColor(테마 색을 그대로 따름).
 // 기성 아이콘에 없는 것(9-slice·3-slice·배율·인셋 변 등)은 여기서 직접 그린다.
 // 사용: icon("slice-nine") → <span class="ic"><svg>…</svg></span>
@@ -26,6 +27,8 @@ function side(which) {
 }
 
 const P = {
+  comment: '<path d="M4 4h16v12H9l-5 4z"/>',
+  history: '<path d="M4 10a8 8 0 1 1 1 7M4 5v5h5m3-3v5l3 2"/>',
   // 자르기
   "slice-none": `<rect x="4" y="4" width="16" height="16" rx="2"/>`,
   "slice-nine": `<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M9 3.5V20.5M15 3.5V20.5M3.5 9H20.5M3.5 15H20.5" ${GUIDE}/><rect x="9" y="9" width="6" height="6" ${SOFT}/>`,
@@ -59,6 +62,7 @@ const P = {
   "layout-sheet": `<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M12 3.5V20.5M3.5 12H20.5"/>`,
   "layout-files": `<rect x="8" y="3" width="12" height="14" rx="1.5"/><path d="M5 6.5V19A2 2 0 0 0 7 21H15.5" stroke-opacity=".7"/>`,
   // 상태
+  ...stateShapes,
   "state-base": `<rect x="4" y="7" width="16" height="10" rx="2"/>`,
   // 출력
   file: `<path d="M14 3H7A2 2 0 0 0 5 5V19A2 2 0 0 0 7 21H17A2 2 0 0 0 19 19V8Z"/><path d="M14 3V8H19"/>`,

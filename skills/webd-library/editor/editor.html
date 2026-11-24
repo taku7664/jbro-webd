@@ -3,15 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>컴포넌트 CSS 편집</title>
+<title>WebD 스튜디오 · 편집기</title>
 <link rel="stylesheet" href="/assets/theme.css">
+<link rel="stylesheet" href="/assets/ui-themes.css">
 <link rel="stylesheet" href="/assets/menubar.css">
 <link rel="stylesheet" href="/assets/editor.css">
+<link rel="stylesheet" href="/assets/tree-selection.css">
+<link rel="stylesheet" href="/assets/element-heading.css">
+<link rel="stylesheet" href="/assets/review.css">
+<link rel="stylesheet" href="/assets/guidelines.css">
 </head>
 <body>
 <div class="appbar"><nav id="menubar" aria-label="메뉴"></nav></div>
 <header class="top ui-top">
-  <a id="back" class="back ui-chrome-control" href="/lib/" data-icon="arrow-left" data-tip="라이브러리&#10;목록으로 돌아갑니다." hidden>라이브러리</a>
+  <a id="back" class="back ui-chrome-control" href="/lib/" data-icon="arrow-left" data-tip="WebD 스튜디오&#10;프리셋 목록으로 돌아갑니다." hidden>WebD 스튜디오</a>
   <div class="title">
     <h1 id="name" class="ui-title">불러오는 중…</h1>
     <p class="sub ui-meta"><code id="cid"></code> · <span id="ver"></span></p>
@@ -24,7 +29,7 @@
     <button type="button" id="undo" class="ui-chrome-control icon-only" aria-label="되돌리기" data-icon="undo" data-tip="되돌리기&#10;Ctrl+Z"></button>
     <button type="button" id="redo" class="ui-chrome-control icon-only" aria-label="다시 실행" data-icon="redo" data-tip="다시 실행&#10;Ctrl+Shift+Z"></button>
     <span id="state" class="state" aria-live="polite">저장됨</span>
-    <button type="button" id="save" class="primary ui-primary" data-icon="save" data-tip="저장&#10;Ctrl+S · 새 버전으로 저장하고 이전 파일은 history/에 남습니다." disabled>저장</button>
+    <button type="button" id="save" class="primary ui-primary" data-icon="save" data-tip="저장&#10;Ctrl+S · 덮어쓰기 또는 새 버전 만들기를 선택합니다." disabled>저장</button>
   </div>
 </header>
 
@@ -32,13 +37,13 @@
 
 <main class="work">
   <nav class="mobile-views" aria-label="편집 영역 전환">
-    <button type="button" data-view="tree" aria-pressed="true">계층</button>
-    <button type="button" data-view="preview" aria-pressed="false">미리보기</button>
-    <button type="button" data-view="style" aria-pressed="false">스타일</button>
+    <button type="button" data-view="tree" aria-pressed="false">계층</button>
+    <button type="button" data-view="preview" aria-pressed="true">미리보기</button>
+    <button type="button" data-view="style" aria-pressed="false">편집 도구</button>
   </nav>
   <aside class="tree-panel" aria-label="HTML 요소 트리">
-    <div class="tree-heading"><button type="button" id="tree-add" class="tree-add" data-icon="plus" data-tip="요소 만들기&#10;만들기·붙여넣기 메뉴를 엽니다(오른쪽 클릭과 같은 메뉴)." aria-label="요소 만들기" aria-haspopup="menu"></button><h2>계층</h2><span id="tree-count"></span><button type="button" id="tree-float" class="panel-float" aria-label="계층 패널 떼어 내기"></button></div>
-    <div id="tree" class="tree-scroll" role="tree" aria-label="컴포넌트 본문 요소"></div>
+    <div class="tree-heading"><h2>계층</h2><span id="tree-count"></span><button type="button" id="tree-float" class="panel-float" aria-label="계층 패널 떼어 내기"></button></div>
+    <div id="tree" class="tree-scroll" role="tree" aria-multiselectable="true" aria-label="컴포넌트 본문 요소"></div>
     <div class="splitter" data-for="tree" aria-hidden="true" data-tip="계층 패널 폭&#10;끌어서 조절합니다. 두 번 누르면 처음 폭으로."></div>
   </aside>
   <section class="stage-wrap" aria-label="미리보기">
@@ -58,23 +63,29 @@
     </div>
   </section>
 
-  <aside class="panel" aria-label="스타일">
+  <aside class="panel" aria-label="편집 도구">
     <div class="splitter" data-for="panel" aria-hidden="true" data-tip="오른쪽 패널 폭&#10;끌어서 조절합니다. 두 번 누르면 처음 폭으로."></div>
     <div class="panel-head"><span class="panel-grip" data-icon="grip" aria-hidden="true" data-tip="끌어서 옮기기"></span>
-    <div class="tabs" role="tablist">
+    <div class="tabs" role="tablist" aria-label="편집 도구">
+      <button type="button" role="tab" id="tab-comments" aria-selected="false" tabindex="-1" aria-controls="pane-comments" data-icon="comment" data-tip="코멘트&#10;요소에 수정 요청을 남기고 반영된 내용을 확인합니다.">코멘트</button>
+      <button type="button" role="tab" id="tab-versions" aria-selected="false" tabindex="-1" aria-controls="pane-versions" data-icon="history" data-tip="버전&#10;저장된 버전을 확인하고 구버전을 정리합니다.">버전</button>
+      <button type="button" role="tab" id="tab-guidelines" aria-selected="false" tabindex="-1" aria-controls="pane-guidelines" data-icon="rules" data-tip="프리셋 지침&#10;작업 기준과 레퍼런스를 읽고 수정합니다.">지침</button>
       <button type="button" role="tab" id="tab-rules" aria-selected="true" aria-controls="pane-rules" data-icon="rules" data-tip="스타일&#10;고른 요소에 걸린 CSS 규칙을 보고 고칩니다. 값을 고치면 바로 반영되고, 저장해야 파일에 남습니다.">스타일</button>
-      <button type="button" role="tab" id="tab-css" aria-selected="false" aria-controls="pane-css" data-icon="code" data-tip="CSS 원문&#10;컴포넌트의 &lt;style&gt; 원문입니다. 고치는 대로 미리보기에 반영됩니다.">CSS 원문</button>
-      <button type="button" role="tab" id="tab-export" aria-selected="false" aria-controls="pane-export" data-icon="download" data-tip="내보내기&#10;게임용 PNG + 좌표 JSON(Aseprite 호환, Unity·Godot 값)을 씁니다.&#10;설정을 바꾸면 결과가 다시 렌더됩니다.">내보내기</button>
+      <button type="button" role="tab" id="tab-css" aria-selected="false" tabindex="-1" aria-controls="pane-css" data-icon="code" data-tip="CSS 원문&#10;컴포넌트의 &lt;style&gt; 원문입니다. 고치는 대로 미리보기에 반영됩니다.">CSS 원문</button>
+      <button type="button" role="tab" id="tab-export" aria-selected="false" tabindex="-1" aria-controls="pane-export" data-icon="download" data-tip="내보내기&#10;게임용 PNG + 좌표 JSON(Aseprite 호환, Unity·Godot 값)을 씁니다.&#10;설정을 바꾸면 결과가 다시 렌더됩니다.">내보내기</button>
     </div>
     <button type="button" id="panel-float" class="panel-float" aria-label="오른쪽 패널 떼어 내기"></button></div>
     <div class="pane" id="pane-rules" role="tabpanel" aria-labelledby="tab-rules">
-      <div class="pane-empty" id="hint" data-icon="pick" tabindex="0" data-tip="선택한 요소 없음&#10;왼쪽 계층에서 고르거나, 상단의 ‘요소 선택’을 켜고 미리보기에서 클릭하세요.">선택한 요소 없음</div>
+      <div class="pane-empty" id="hint" data-icon="pick" tabindex="0" data-tip="선택한 요소 없음&#10;왼쪽 계층에서 고르거나, 상단의 ‘요소 선택’을 켜고 미리보기에서 클릭하세요.">캔버스에서 수정할 요소를 선택하세요.</div>
       <div id="rules"></div>
     </div>
     <div class="pane" id="pane-css" role="tabpanel" aria-labelledby="tab-css" hidden>
             <div id="blocks"></div>
     </div>
     <div class="pane xp-pane" id="pane-export" role="tabpanel" aria-labelledby="tab-export" hidden></div>
+    <div class="pane review-pane" id="pane-comments" role="tabpanel" aria-labelledby="tab-comments" hidden></div>
+    <div class="pane review-pane guide-pane" id="pane-guidelines" role="tabpanel" aria-labelledby="tab-guidelines" hidden></div>
+    <div class="pane review-pane" id="pane-versions" role="tabpanel" aria-labelledby="tab-versions" hidden></div>
   </aside>
 </main>
 

@@ -1,3 +1,5 @@
+import { stateIconName } from "./state-icons.mjs";
+import { elementIcon, elementMenuHeading } from "./element-heading.mjs";
 // editor-app.mjs — 컴포넌트 CSS 편집 화면. editor-server.mjs가 같은 출처로 내준다.
 // 사용자가 CSS를 직접 고친다: 요소를 골라 걸린 규칙의 속성·값을 고치거나(스타일 탭), <style> 원문을 바로 고친다(CSS 전체 탭).
 // 고치는 대로 미리보기에 반영하고, 저장해야 파일(새 버전)에 남는다. 박스 모델(margin·border·padding·content)은 색으로 겹쳐 보여 준다.
@@ -9,10 +11,17 @@ import {
 import { initExport } from "./export-panel.mjs";
 import { initTooltips } from "./tooltip.mjs";
 import { icon as uiIcon } from "./icons.mjs";
+import { createThemePicker } from "./ui-themes.mjs";
 import { createMenubar } from "./menubar.mjs";
 import { bodyRange, replaceBody, cssForCopy, mergeCss, classValue, clipboardText } from "./structure.mjs";
-import { findStates, applyWebdState, revertWebdState, rewriteStateSelectors, rewriteStateSelector } from "./states.mjs";
+import { findStates, revertWebdState, rewriteStateSelectors, rewriteStateSelector } from "./states.mjs";
 import { animInfo, seekAnimations, frameTimes, FPS_CHOICES } from "./anim.mjs";
+import { createPreviewInput, previewTarget } from "./preview-input.mjs";
+import { markTargets } from "./review-targets.mjs";
+import { createHtmlReview } from "./html-review.mjs";
+import { reviewControls } from "./review-ui.mjs";
+import { createGuidelinesPanel } from "./guidelines-panel.mjs";
+import { createReviewPanel } from "./review-panel.mjs";
 
 const $ = (id) => document.getElementById(id);
 /** 로컬 시간대 오프셋을 붙인 ISO 문자열(library.mjs의 localIso와 같은 형식) */
@@ -28,7 +37,7 @@ const STATE_PSEUDO = /:(hover|focus|focus-visible|focus-within|active|visited|ta
 const S = {
   meta: null, source: "", hash: "", saved: [], styles: [], undo: [], redo: [], log: [],
   // pick: 켜져 있으면 미리보기에서 왼쪽 클릭 = 요소 선택(기본). 끄면 컴포넌트를 직접 조작한다.
-  selected: null, selPath: null, hovered: null, pick: true, all: false, editable: true, editing: null, conflict: false,
+  secondary: new Set(), selected: null, selPath: null, hovered: null, pick: true, all: false, editable: true, editing: null, conflict: false,
   // 캔버스 보기: x·y = 캔버스 왼쪽 위의 무대 안 위치(px), z = 배율
   view: { x: 0, y: 0, z: 1 }, viewSet: false,
   // 구조 편집: 원문을 따로 읽은 문서(model)를 고치고 미리보기에 옮긴다. 저장할 때만 <body> 안쪽을 바꿔 넣는다.
@@ -39,18 +48,33 @@ const S = {
   anim: { length: 0, count: 0, names: [] }, playing: true, frame: 0,
 };
 const CLIP_KEY = "webd-editor-clipboard";
+function originTarget(el) {
+  const marker = el?.getAttribute(S.originAttr);
+  const prefix = S.hash + "|";
+  return marker?.startsWith(prefix) ? marker.slice(prefix.length) : null;
+}
 function buildModel(html) {
-  S.model = new DOMParser().parseFromString(html, "text/html");
+  S.originAttr = "data-webd-origin";
+  const lowerHtml = html.toLowerCase();
+  while (lowerHtml.includes(S.originAttr)) S.originAttr += "-x";
+  S.model = new DOMParser().parseFromString(markTargets(html, S.originAttr, S.hash + "|"), "text/html");
   S.savedBody = S.model.body.innerHTML;
 }
 const bodyChanged = () => Boolean(S.model) && S.model.body.innerHTML !== S.savedBody;
 /** 저장·내보내기에 쓸 문서: 구조를 바꿨으면 <body> 안쪽을 바꾸고, <style>은 화면의 CSS로 */
 function sourceWithEdits() {
-  const base = bodyChanged() ? replaceBody(S.source, S.model.body.innerHTML) : S.source;
+  let base = S.source;
+  if (bodyChanged()) {
+    const copy = S.model.body.cloneNode(true);
+    for (const el of copy.querySelectorAll("["+S.originAttr+"]")) el.removeAttribute(S.originAttr);
+    base = replaceBody(base,copy.innerHTML);
+  }
   return replaceStyleBlocks(base, S.styles);
 }
 let win = null, doc = null, styleEls = [], needDraw = true, draftTimer = null, firstLoad = true;
-const collapsed = new Set();
+let previewInput = null;
+// 명시적인 펼침/접힘은 재렌더해도 유지한다. SVG 정의는 처음에만 접는다.
+const treeExpansion = new Map();
 
 // ---------- 서버 ----------
 
@@ -74,7 +98,7 @@ async function load() {
   S.styles = S.saved.slice(); S.undo = []; S.redo = []; S.log = []; S.editing = null;
   $("name").textContent = d.meta.name;
   $("cid").textContent = d.meta.id;
-  document.title = `${d.meta.name} · CSS 편집`;
+  document.title = `${d.meta.name} · WebD 스튜디오`;
   if (firstLoad) setupViewports(d.meta.viewport);
   hideBanner();
   $("frame").src = `/lib/${encodeURIComponent(ID)}/component.html?h=${d.hash}`;
@@ -96,13 +120,33 @@ async function load() {
   firstLoad = false;
 }
 
+function savedTargetMap(html) {
+  const mapped = new DOMParser().parseFromString(markTargets(html,"data-webd-target-index"),"text/html");
+  const targetMap = {};
+  for (const edit of S.log) {
+    if (edit.kind === "element-delete" && edit.baseHash === S.hash) {
+      for (const target of edit.removedTargets ?? []) targetMap[target] = null;
+    }
+  }
+  for (const node of [S.model.body,...S.model.body.querySelectorAll("["+S.originAttr+"]")]) {
+    let dest = mapped.documentElement;
+    for (const index of pathOf(node)) dest = dest?.children[index];
+    const origin = originTarget(node);
+    if (origin && dest?.localName === node.localName) targetMap[origin] = dest.dataset.webdTargetIndex;
+  }
+  return targetMap;
+}
+
 async function save(force = false) {
   if (S.editing) commitEditing();
   if (!isDirty() && !force) return;
+  const mode = await review.chooseSaveMode();
+  if (!mode) return;
   let html;
   try { html = sourceWithEdits(); } catch (e) { banner(e.message); return; }
   setState("저장 중…");
-  const r = await api("/save", { method: "POST", body: JSON.stringify({ html, baseHash: S.hash, force }) });
+  const targetMap = bodyChanged() ? savedTargetMap(html) : undefined;
+  const r = await api("/save", { method: "POST", body: JSON.stringify({ html, baseHash: S.hash, force, mode, targetMap }) });
   const d = await r.json().catch(() => ({}));
   if (r.status === 409) {
     S.conflict = true; updateState();
@@ -117,7 +161,7 @@ async function save(force = false) {
   S.saved = styleBlocks(d.html); S.log = [];
   // 저장한 원문으로 모델을 다시 만들되, 미리보기와 같은 구조인지 확인해 둔다(경로가 그대로 맞아야 한다)
   buildModel(d.html);
-  hideBanner(); updateState(`저장됨 · 버전 ${d.meta.versions}`);
+  hideBanner(); updateState(`저장됨 · ${d.meta.updatedAt.slice(0,19).replace("T"," ")}`);
   refreshLibInfo();
 }
 
@@ -162,7 +206,7 @@ function updateState(text) {
   setState(text || (dirty ? `저장 안 한 변경${S.log.length ? ` ${S.log.length}개` : ""}` : "저장됨"));
   $("save").disabled = !dirty || !S.editable;
   $("undo").disabled = !S.undo.length; $("redo").disabled = !S.redo.length;
-  $("ver").textContent = S.meta ? `버전 ${S.meta.versions} · 수정 ${S.meta.updatedAt.slice(0, 16).replace("T", " ")}` : "";
+  $("ver").textContent = S.meta ? `버전 ${S.meta.updatedAt.slice(0, 19).replace("T", " ")}` : "";
 }
 function banner(text, actions = []) {
   const b = $("banner"); b.replaceChildren(document.createTextNode(text));
@@ -363,6 +407,7 @@ function panMove(e, fromDoc = false) {
  * 위쪽 '요소 선택' 버튼, V 키, 보기 메뉴, 캔버스 오른쪽 위 도구 막대가 모두 이 함수를 부른다.
  */
 function setPick(on) {
+  if (!on) { S.stateKey = "normal"; previewInput?.clear(); renderTimeline(); }
   S.pick = on; S.hovered = null; needDraw = true;
   $("pick").setAttribute("aria-pressed", String(on));
   $("overlay").hidden = !on;
@@ -440,14 +485,16 @@ function canvasMenu(e, target, fromDoc) {
   st.addEventListener("pointerup", panEnd);
   st.addEventListener("pointercancel", panEnd);
   // 캔버스 밖 빈 곳: 왼쪽 클릭 = 선택 해제, 오른쪽 클릭 = 최상위(body) 메뉴
-  st.addEventListener("click", (e) => { if (e.target === st && S.selected && !spaceDown) { S.selected = null; S.selPath = null; needDraw = true; renderTree(); renderPanel(); renderTimeline(); } });
+  st.addEventListener("click", (e) => { if (e.target === st && S.selected && !spaceDown) { S.secondary.clear(); S.selected = null; S.selPath = null; applyPreviewState(); needDraw = true; renderTree(); renderPanel(); renderTimeline(); } });
   st.addEventListener("contextmenu", (e) => canvasMenu(e, null, false));
   addEventListener("resize", () => { if (S.viewSet) applyView(); });
 })();
 
 $("frame").addEventListener("load", () => {
+  previewInput?.dispose();
   win = $("frame").contentWindow; doc = $("frame").contentDocument;
   if (!doc) { banner("미리보기 문서에 접근하지 못했습니다."); return; }
+  previewInput = createPreviewInput(doc, () => { S.stateKey = "normal"; needDraw = true; renderTimeline(); renderPanel(); });
   styleEls = [...doc.querySelectorAll("style")];
   S.editable = styleEls.length === S.saved.length && styleEls.every((el, i) => norm(el.textContent) === norm(S.saved[i]));
   if (!S.editable) banner("이 컴포넌트는 스크립트가 <style>을 더하거나 바꿔서 화면에서 편집할 수 없습니다. 고칠 내용을 에이전트에게 말로 요청하세요.");
@@ -463,20 +510,22 @@ $("frame").addEventListener("load", () => {
   doc.addEventListener("pointercancel", panEnd, true);
   doc.addEventListener("auxclick", (e) => { if (e.button === 1) e.preventDefault(); }, true);
   doc.addEventListener("contextmenu", (e) => canvasMenu(e, e.target, true), true);
-  doc.addEventListener("mousemove", (e) => { if (!S.pick || pan) return; const t = e.target; S.hovered = t && t.nodeType === 1 && t !== doc.documentElement ? t : null; needDraw = true; }, true);
+  doc.addEventListener("mousemove", (e) => { if (previewInput?.dispatching || !S.pick || pan) return; const t = e.target; S.hovered = t && t.nodeType === 1 && t !== doc.documentElement ? t : null; needDraw = true; }, true);
   doc.addEventListener("mouseleave", () => { S.hovered = null; needDraw = true; });
-  doc.addEventListener("click", (e) => { if (!S.pick || spaceDown) return; e.preventDefault(); e.stopPropagation(); select(e.target); }, true);
+  doc.addEventListener("click", (e) => { if (previewInput?.dispatching || !S.pick || spaceDown) return; e.preventDefault(); e.stopPropagation(); select(e.target, false, e); }, true);
   applyPickCss();
-  doc.addEventListener("submit", (e) => { if (S.pick) e.preventDefault(); }, true);
+  doc.addEventListener("submit", (e) => { if (S.pick && !previewInput?.dispatching) e.preventDefault(); }, true);
   doc.addEventListener("keydown", onKey);
-  win.addEventListener("scroll", () => { needDraw = true; }, { passive: true });
+  win.addEventListener("scroll", () => { needDraw = true; }, { passive: true, capture: true });
   win.addEventListener("resize", () => { needDraw = true; });
+  S.secondary.clear();
   S.selected = S.selPath ? resolvePath(S.selPath) : null;
+  if (currentTab === "comments") review.selectionChanged();
   renderTree(); renderPanel(); renderBlocks(); updateState();
   exp?.frameLoaded();
   detectStates();
   new MutationObserver(() => {
-    if (S.selected && !S.selected.isConnected) { S.selected = null; S.selPath = null; needDraw = true; renderPanel(); }
+    if (S.selected && !S.selected.isConnected) { S.secondary.clear(); S.selected = null; S.selPath = null; needDraw = true; renderPanel(); }
     else if (S.selected) S.selPath = pathOf(S.selected);
     renderTree();
   }).observe(doc.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["id", "class"] });
@@ -484,13 +533,13 @@ $("frame").addEventListener("load", () => {
 
 // ---------- 상태 타임라인(플래시 버튼의 Up·Over·Down처럼) ----------
 // CSS에서 찾은 상태를 미리보기 위 한 줄에 칸으로 늘어놓고, 고른 칸의 상태를 미리보기에 건다.
-// 상태는 고른 요소(없으면 조각 전체)에 걸린다. 내보내기도 같은 함수(states.mjs)로 건다.
+// 상태는 고른 컨트롤 하나(없으면 대표 대상)에 걸고 입력 이벤트도 실행한다. 내보내기는 CSS 상태 캡처만 지원한다.
 
 let statesTimer = null;
 function scheduleStates() { clearTimeout(statesTimer); statesTimer = setTimeout(detectStates, 350); }
 function detectStates() {
   if (!doc?.body || !S.editable) { S.states = []; renderTimeline(); exp?.statesDetected([]); return; }
-  revertWebdState(S.stateUndo); S.stateUndo = [];        // 찾기는 상태를 걸지 않은 모습에서
+  previewInput?.clear(); revertWebdState(S.stateUndo); S.stateUndo = [];
   let found = [];
   try { found = findStates(S.styles, doc); } catch (e) { console.warn("상태 찾기 실패", e); }
   S.states = found;
@@ -504,9 +553,8 @@ function applyPreviewState() {
   revertWebdState(S.stateUndo); S.stateUndo = [];
   const st = S.states.find((s) => s.key === S.stateKey);
   if (st && doc?.body) {
-    const scope = S.selected && S.selected.isConnected && S.selected !== doc.body ? S.selected : doc.body;
-    S.stateUndo = applyWebdState(doc, st.tokens, scope);
-  }
+    previewInput?.apply(st.tokens, S.selected);
+  } else previewInput?.clear();
   needDraw = true;
   refreshAnim();
 }
@@ -563,16 +611,29 @@ function setPreviewState(key) {
   S.stateKey = key;
   applyPreviewState(); renderTimeline(); renderPanel();
 }
+function replayPreviewClick() {
+  if (!doc?.body) return;
+  S.stateKey = 'normal';
+  const target = previewInput.click(S.selected);
+  if (!target) { flash('클릭할 수 있는 요소를 선택하세요.'); return; }
+  needDraw = true; refreshAnim(); renderTimeline(); renderPanel();
+}
+function resetPreview() {
+  previewInput?.clear(); S.stateKey = 'normal'; S.playing = true; S.frame = 0;
+  // CSS/구조 편집과 초안은 유지하고 컴포넌트 JS 실행 상태만 새로 시작한다.
+  $("frame").src = `/lib/${encodeURIComponent(ID)}/component.html?h=${S.hash}`;
+}
 function renderTimeline() {
   const root = $("timeline"); if (!root) return;
   const cells = [{ key: "normal", label: "기본", tokens: [] }, ...S.states];
   const row = el("div", { class: "tl-cells", role: "radiogroup", "aria-label": "미리보기 상태" });
   for (const s of cells) {
     const on = s.key === S.stateKey;
+    const glyph = stateIconName(s.key);
     const how = s.tokens.map((t) => t.kind === "pseudo" ? `:${t.name}` : t.kind === "attr" ? `[${t.name}="${t.value}"]` : `.${t.name}`).join(" + ");
-    row.append(el("button", { type: "button", role: "radio", class: "tl-cell" + (s.combo ? " is-combo" : ""), "aria-checked": String(on), tabindex: on ? "0" : "-1",
+    row.append(el("button", { type: "button", role: "radio", "aria-label": s.label, class: "tl-cell" + (glyph ? " tl-symbol" : "") + (s.combo ? " is-combo" : ""), "aria-checked": String(on), tabindex: on ? "0" : "-1",
       "data-tip": s.key === "normal" ? "기본\n아무 상태도 걸지 않은 모습입니다." : `${s.label}\n${how}\n미리보기에만 걸고 저장하지 않습니다.`, "data-key": s.key,
-      onclick: () => setPreviewState(s.key) }, el("span", { class: "tl-name", text: s.label })));
+      onclick: () => setPreviewState(s.key) }, glyph ? uiIcon(glyph) : el("span", { class: "tl-name", text: s.label })));
   }
   row.addEventListener("keydown", (e) => {   // ← → 로 칸 옮기기
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -582,12 +643,17 @@ function renderTimeline() {
     setPreviewState(next.key);
     $("timeline").querySelector(`.tl-cell[data-key="${CSS.escape(next.key)}"]`)?.focus();
   });
-  const scope = S.selected && S.selected !== doc?.body && S.selected?.isConnected ? label(S.selected) : "컴포넌트 전체";
+  const target = previewInput?.target || (doc?.body ? previewTarget(doc, [], S.selected) : null);
+  const scope = target ? label(target) : '대상 없음';
   root.replaceChildren(
     el("div", { class: "tl-row" },
       el("span", { class: "tl-label", text: "상태" }),
       S.states.length ? row : el("span", { class: "tl-empty", tabindex: "0", text: "없음", "data-tip": S.editable ? "상태 없음\nCSS에 상태 규칙(:hover, [aria-pressed] 등)이 없습니다." : "상태 없음\n이 컴포넌트는 화면에서 편집할 수 없어 상태를 찾지 않습니다." }),
-      S.states.length ? el("span", { class: "tl-scope", text: S.stateKey === "normal" ? `${S.states.length}개 상태` : `${scope}에 걸림 · 저장 안 됨` }) : null),
+      el("div", { class: "tl-tools", role: "group", "aria-label": "미리보기 조작" },
+        el("button", { type: "button", class: "tl-action", "data-action": "replay-click", disabled: !target,
+          "aria-label": "클릭 재생", "data-tip": "클릭 재생\n" + scope + "에 클릭을 재생합니다.", onclick: replayPreviewClick }, uiIcon("pick")),
+        el("button", { type: "button", class: "tl-action", "data-action": "reset-preview",
+          "aria-label": "미리보기 초기화", "data-tip": "미리보기 초기화\n편집한 CSS와 구조를 유지하고 실행 상태를 초기화합니다.", onclick: resetPreview }, uiIcon("reset")))),
     frameRow(),
   );
   markFrame();
@@ -597,7 +663,7 @@ function renderTimeline() {
 function frameRow() {
   const r = el("div", { class: "tl-row tl-frames-row" }, el("span", { class: "tl-label", text: "프레임" }));
   if (!S.anim.length) {
-    if (doc) r.append(el("span", { class: "tl-empty", tabindex: "0", text: "없음", "data-tip": "프레임 없음\n지금 상태에는 CSS 애니메이션(@keyframes)이 없습니다." }));
+    r.hidden = true;
     return r;
   }
   const { times, clipped, total } = animTimes();
@@ -665,13 +731,16 @@ function modelPath(n) { const p = []; while (n && n.parentElement) { p.unshift([
 /** 미리보기 body를 model로 바꿔 끼우고, path의 요소를 고른다. */
 function syncLive(path) {
   if (!doc?.body || !S.model) return;
+  previewInput?.clear();
   doc.body.replaceChildren(...[...S.model.body.childNodes].map((n) => doc.importNode(n, true)));
+  for (const el of doc.body.querySelectorAll("["+S.originAttr+"]")) el.removeAttribute(S.originAttr);
   S.stateUndo = [];   // 걸었던 요소는 바꿔 끼워져 사라졌다
   styleEls = [...doc.querySelectorAll("style")];
   styleEls.forEach((s, i) => { if (S.styles[i] != null) s.textContent = S.styles[i]; });
   const next = path ? resolvePath(path) : null;
+  S.secondary.clear();
   S.selected = next && next !== doc.documentElement ? next : null; S.selPath = S.selected ? pathOf(S.selected) : null;
-  for (let n = S.selected?.parentElement; n && n !== doc.documentElement; n = n.parentElement) collapsed.delete(pathOf(n).join("."));
+  for (let n = S.selected?.parentElement; n && n !== doc.documentElement; n = n.parentElement) treeExpansion.set(pathOf(n).join("."), true);
   needDraw = true; renderTree();
   applyPreviewState(); scheduleStates();
   exp?.frameLoaded(); exp?.stylesChanged();
@@ -733,6 +802,7 @@ const writeClip = (v) => { try { v ? localStorage.setItem(CLIP_KEY, JSON.stringi
 
 /** 복사(cut이면 잘라내기 표시). 다른 컴포넌트에 붙여도 모양이 같도록 걸린 CSS도 함께 담는다. */
 function copySelected(cut = false) {
+  previewInput?.clear();
   // 타임라인에서 건 상태(속성·data-webd-*)가 복사본에 섞이지 않게 잠깐 풀고 복사한다
   revertWebdState(S.stateUndo); S.stateUndo = [];
   try { copySelectedNow(cut); } finally { applyPreviewState(); }
@@ -747,9 +817,11 @@ function copySelectedNow(cut) {
   // 토큰은 복사한 요소의 클래스(없으면 id, 그것도 없으면 :root) 안에만 담아 붙여넣은 곳의 토큰을 덮어쓰지 않는다
   const scope = live.classList.length ? "." + [...live.classList].map((c) => CSS.escape(c)).join(".") : live.id ? "#" + CSS.escape(live.id) : ":root";
   const css = cssForCopy(S.styles, (sel) => live.matches(sel) || Boolean(live.querySelector(sel)), (sel) => ancestors.some((a) => a.matches(sel)), scope);
-  const clip = { v: 1, from: ID, html: m.outerHTML, css, label: label(m), cut: cut ? { path: S.selPath.slice(), html: m.outerHTML } : null };
+  const external = m.cloneNode(true);
+  clearCopiedAnchors(external);
+  const clip = { v: 1, from: ID, html: external.outerHTML, css, label: label(m), cut: cut ? { path: S.selPath.slice(), html: m.outerHTML } : null };
   writeClip(clip);
-  navigator.clipboard?.writeText(clipboardText(clip.html, css)).catch(() => {});
+  navigator.clipboard?.writeText(clipboardText(external.outerHTML, css)).catch(() => {});
   flash(`${cut ? "잘라냄" : "복사함"}: ${clip.label}${css ? " (+CSS)" : ""}`);
   renderTree();
 }
@@ -760,7 +832,7 @@ function paste(asChild = false) {
   if (!clip?.html) { flash("붙여넣을 요소가 없습니다. 먼저 복사하세요(Ctrl+C)."); return; }
   mutate(clip.cut && clip.from === ID ? "element-move" : "element-paste", () => {
     const tpl = S.model.createElement("template"); tpl.innerHTML = clip.html;
-    const node = tpl.content.firstElementChild; if (!node) return false;
+    let node = tpl.content.firstElementChild; if (!node) return false;
     const sel = selectedModel();
     let src = null;
     if (clip.cut && clip.from === ID) {
@@ -775,6 +847,7 @@ function paste(asChild = false) {
         if (r.added) { S.styles = S.styles.slice(); S.styles[k] = r.text; }
       }
     }
+    if (src) node = src.cloneNode(true);
     if (!sel) appendChildTidy(S.model.body, node);
     else if (asChild) appendChildTidy(sel, node);
     else insertAfter(sel, node);
@@ -785,11 +858,18 @@ function paste(asChild = false) {
 
 function duplicateSelected() {
   const m = selectedModel(); if (!m) { flash("복제할 요소를 고르세요."); return; }
-  mutate("element-duplicate", () => { const c = m.cloneNode(true); insertAfter(m, c); return { select: c }; }, { label: label(m) });
+  mutate("element-duplicate", () => { const c = m.cloneNode(true); clearCopiedAnchors(c); insertAfter(m, c); return { select: c }; }, { label: label(m) });
+}
+function clearCopiedAnchors(root) {
+  for (const el of [root,...root.querySelectorAll("[data-webd-anchor],["+S.originAttr+"]")]) {
+    el.removeAttribute("data-webd-anchor");
+    el.removeAttribute(S.originAttr);
+  }
 }
 function deleteSelected() {
   const m = selectedModel(); if (!m) { flash("삭제할 요소를 고르세요(body는 지울 수 없습니다)."); return; }
-  mutate("element-delete", () => { removeTidy(m); return { select: null }; }, { label: label(m) });
+  const removedTargets = [m,...m.querySelectorAll("["+S.originAttr+"]")].map(originTarget).filter(Boolean);
+  mutate("element-delete", () => { removeTidy(m); return { select: null }; }, { label: label(m), baseHash:S.hash, removedTargets });
 }
 function moveSibling(first) {
   const m = selectedModel(); if (!m) return;
@@ -890,7 +970,8 @@ function openMenu(x, y, target) {
     [isBody ? "버튼 만들기" : "자식 버튼 만들기", "", () => createElement("button", path), false],
   ];
   menuEl = el("div", { class: "ctx-menu", role: "menu", "aria-label": isBody ? "계층" : label(target) });
-  if (!can) menuEl.append(el("p", { class: "ctx-note", text: S.struct.reason }));
+  menuEl.append(elementMenuHeading({target, label, reason: can ? "" : S.struct.reason,
+    isBody, hasClipboard: Boolean(clip?.html), el, uiIcon}));
   for (const it of items) {
     if (!it) { menuEl.append(el("div", { class: "ctx-sep", role: "separator" })); continue; }
     const [text, key, fn, off] = it;
@@ -920,18 +1001,34 @@ addEventListener("resize", closeMenu);
 function pathOf(el) { const p = []; while (el && el.parentElement) { p.unshift([...el.parentElement.children].indexOf(el)); el = el.parentElement; } return p; }
 function resolvePath(p) { let el = doc.documentElement; for (const i of p) { el = el?.children[i]; if (!el) return null; } return el; }
 
-function select(el, focusTree = false) {
+function selectedElements() {
+  return [...S.secondary, S.selected].filter(node => node?.isConnected && node.ownerDocument === doc);
+}
+function select(el, focusTree = false, event = null) {
   if (!el || el.nodeType !== 1) return;
   if (S.editing) commitEditing();
-  S.selected = el; S.selPath = pathOf(el); needDraw = true;
+  const previous = selectedElements();
+  let nodes = [el];
+  if (focusTree && event?.shiftKey && S.selected) {
+    const visible = [...$("tree").querySelectorAll(".tree-item")].map(item => resolvePath(item.dataset.path.split(".").map(Number)));
+    const start = visible.indexOf(S.selected), end = visible.indexOf(el);
+    if (start >= 0 && end >= 0) nodes = [...visible.slice(Math.min(start,end), Math.max(start,end) + 1).filter(node => node !== el), el];
+  } else if (event?.ctrlKey || event?.metaKey || event?.shiftKey) {
+    nodes = previous.includes(el) ? previous.filter(node => node !== el) : [...previous, el];
+  }
+  S.selected = nodes.pop() || null;
+  S.secondary = new Set(nodes);
+  S.selPath = S.selected ? pathOf(S.selected) : null;
+  needDraw = true;
   if (S.stateKey !== "normal") applyPreviewState();
   renderTimeline();
-  for (let n = el.parentElement; n && n !== doc.documentElement; n = n.parentElement) collapsed.delete(pathOf(n).join("."));
+  for (let n = el.parentElement; n && n !== doc.documentElement; n = n.parentElement) treeExpansion.set(pathOf(n).join("."), true);
   renderTree();
-  if (focusTree && !matchMedia("(max-width: 760px)").matches) $("tree").querySelector('[aria-selected="true"] > .tree-row > .tree-pick')?.focus();
+  if (focusTree && !matchMedia("(max-width: 760px)").matches) $("tree").querySelector(`[data-path="${pathOf(el).join(".")}"] > .tree-row > .tree-pick`)?.focus();
   if (matchMedia("(max-width: 760px)").matches) showMobilePane("style");
   // 내보내기 탭을 보는 중이면 탭을 바꾸지 않고 내보내기 대상만 따라 바꾼다
-  if (currentTab === "export") exp?.selectionChanged(el); else showTab("rules");
+  if (currentTab === "export") exp?.selectionChanged(S.selected);
+  else if (currentTab !== "comments" && currentTab !== "guidelines") showTab("rules");
   renderPanel();
 }
 
@@ -939,45 +1036,27 @@ function renderTree() {
   const root = $("tree");
   if (!doc?.body) { root.replaceChildren(); $("tree-count").textContent = ""; return; }
   const visualChildren = (node) => [...node.children].filter((child) => !["SCRIPT", "STYLE", "TEMPLATE"].includes(child.tagName));
-  const iconFor = (node) => {
-    const tag = node.tagName.toLowerCase();
-    if (tag === "body") return "layout-template";
-    if (tag === "button") return "mouse-pointer-2";
-    if (tag === "a") return "link";
-    if (tag === "img" || tag === "picture" || tag === "canvas" || tag === "video") return "image";
-    if (tag === "input" || tag === "textarea" || tag === "select") return "text-cursor-input";
-    if (tag === "label") return "tag";
-    if (tag === "svg") return "shapes";
-    if (["ul", "ol", "li", "dl", "dt", "dd"].includes(tag)) return "list";
-    if (["table", "thead", "tbody", "tr", "td", "th"].includes(tag)) return "table";
-    if (/^h[1-6]$/.test(tag)) return "heading";
-    if (tag === "p") return "align-left";
-    if (tag === "form") return "form-input";
-    if (tag === "span" || tag === "strong" || tag === "em" || tag === "small") return "type";
-    return "square";
-  };
   function branch(node) {
     const path = pathOf(node).join(".");
     const children = visualChildren(node);
     const item = document.createElement("div"); item.className = "tree-item"; item.dataset.path = path; item.setAttribute("role", "treeitem");
-    item.setAttribute("aria-selected", String(node === S.selected));
-    if (children.length) item.setAttribute("aria-expanded", String(!collapsed.has(path)));
+    item.setAttribute("aria-selected", String(node === S.selected || S.secondary.has(node)));
+    const expanded = treeExpansion.get(path) ?? !node.matches("svg defs");
+    if (children.length) item.setAttribute("aria-expanded", String(expanded));
     const row = document.createElement("div"); row.className = "tree-row";
     const toggle = document.createElement("button"); toggle.type = "button"; toggle.className = "tree-toggle";
     if (children.length) {
-      toggle.replaceChildren(uiIcon(collapsed.has(path) ? "chevron-right" : "chevron-down"));
-      toggle.setAttribute("aria-label", `${label(node)} 하위 요소 ${collapsed.has(path) ? "펼치기" : "접기"}`);
+      toggle.replaceChildren(uiIcon(expanded ? "chevron-down" : "chevron-right"));
+      toggle.setAttribute("aria-label", `${label(node)} 하위 요소 ${expanded ? "접기" : "펼치기"}`);
       toggle.onclick = () => {
-        collapsed.has(path) ? collapsed.delete(path) : collapsed.add(path);
+        treeExpansion.set(path, !expanded);
         renderTree();
         [...root.querySelectorAll(".tree-item")].find((item) => item.dataset.path === path)?.querySelector(":scope > .tree-row > .tree-toggle")?.focus();
       };
     } else { toggle.disabled = true; toggle.setAttribute("aria-hidden", "true"); }
     const pick = document.createElement("button"); pick.type = "button"; pick.className = "tree-pick";
-    const icon = document.createElement("span"); icon.className = "tree-icon"; icon.setAttribute("aria-hidden", "true");
-    icon.style.maskImage = `url(/assets/icon-${iconFor(node)}.svg)`;
-    pick.append(icon, document.createTextNode(label(node)));
-    pick.title = label(node); pick.onclick = () => select(node, true);
+    pick.append(elementIcon(node), el("span", { class: "tree-name", text: label(node) }));
+    pick.title = label(node); pick.onclick = (event) => select(node, true, event);
     if (node !== doc.body) pick.ondblclick = (e) => { e.preventDefault(); select(node, true); startRename(pathOf(node)); };
     row.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); select(node, true); openMenu(e.clientX, e.clientY, node); };
     const clip = readClip();
@@ -996,7 +1075,7 @@ function renderTree() {
       row.append(eye);
     }
     item.append(row);
-    if (children.length && !collapsed.has(path)) {
+    if (children.length && expanded) {
       const group = document.createElement("div"); group.className = "tree-children"; group.setAttribute("role", "group");
       for (const child of children) group.append(branch(child));
       item.append(group);
@@ -1039,15 +1118,21 @@ function draw() {
   if (needDraw && doc) {
     needDraw = false;
     const items = [];
+    if (currentTab === "comments") for (const el of review.highlighted()) items.push([el, "ov-comment"]);
     if (S.all && doc.body) for (const el of [...doc.body.querySelectorAll("*")].slice(0, 800)) items.push([el, "ov-all"]);
-    if (S.pick && S.hovered && S.hovered !== S.selected && S.hovered.isConnected) items.push([S.hovered, "ov-hover"]);
-    if (S.selected && S.selected.isConnected) items.push([S.selected, "ov-sel"]);
+    if (S.pick && S.hovered && S.hovered !== S.selected && S.hovered.isConnected) items.push([S.hovered, currentTab === "comments" ? "review-hover" : "ov-hover"]);
+    for (const node of selectedElements()) items.push([node, currentTab === "comments" ? "review-selection" : "ov-sel"]);
     const boxes = items.map(([el, cls]) => [el, cls, boxOf(el)]).filter((x) => x[2]);
     const key = boxes.map(([, cls, bx]) => cls + [bx.r.left, bx.r.top, bx.r.width, bx.r.height, ...bx.m, ...bx.b, ...bx.p].map((v) => Math.round(v * 10)).join(",")).join("|");
     if (key !== lastKey) {
       lastKey = key;
       const frag = document.createDocumentFragment();
       for (const [el, cls, bx] of boxes) {
+        if (cls === "ov-comment" || cls === "review-selection" || cls === "review-hover") {
+          const { left, top, width, height } = bx.r;
+          addBox(frag, "ov-b " + cls, left, top, width, height);
+          continue;
+        }
         layers(frag, bx, cls, cls !== "ov-all");
         if (cls === "ov-sel") {
           const t = addBox(frag, "ov-tag", 0, 0, 0, 0);
@@ -1137,6 +1222,7 @@ function el(tag, attrs = {}, ...kids) {
 }
 
 function renderPanel() {
+  if (currentTab === "comments") review.selectionChanged();
   if (S.editing) return;
   const root = $("rules");
   const keep = document.activeElement?.dataset?.key;
@@ -1398,23 +1484,66 @@ function showMobilePane(which) {
   for (const button of document.querySelectorAll(".mobile-views button")) button.setAttribute("aria-pressed", String(button.dataset.view === which));
 }
 for (const button of document.querySelectorAll(".mobile-views button")) button.onclick = () => showMobilePane(button.dataset.view);
-showMobilePane("tree");
+showMobilePane(location.hash === "#export" ? "style" : "preview");
 
 let currentTab = "rules";
-function showTab(which) {
-  for (const [t, p] of [["tab-rules", "pane-rules"], ["tab-css", "pane-css"], ["tab-export", "pane-export"]]) {
-    const on = t === `tab-${which}`; $(t).setAttribute("aria-selected", String(on)); $(p).hidden = !on;
+function showTab(which, guideVersion = null) {
+  for (const key of ["rules","css","export","comments","versions","guidelines"]) {
+    const t = "tab-" + key, p = "pane-" + key;
+    const on = t === `tab-${which}`; $(t).setAttribute("aria-selected", String(on)); $(t).tabIndex = on ? 0 : -1; $(p).hidden = !on;
   }
   currentTab = which;
+  needDraw = true;
+  review.show(which);
+  if (which === "guidelines") guides.open(guideVersion);
   document.body.classList.toggle("mode-export", which === "export");
   if (which === "css") renderBlocks();
   if (which === "export") exp?.show(); else exp?.hide();
   const hash = which === "export" ? "#export" : "";
   if (location.hash !== hash) history.replaceState(null, "", location.pathname + location.search + hash);
 }
-$("tab-rules").onclick = () => showTab("rules");
-$("tab-css").onclick = () => showTab("css");
-$("tab-export").onclick = () => showTab("export");
+const tablist = $("tab-rules").parentElement;
+const panelTabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+for (const [index, tab] of panelTabs.entries()) {
+  tab.onclick = () => showTab(tab.id.slice(4));
+  tab.onkeydown = event => {
+    const next = { ArrowLeft: (index + panelTabs.length - 1) % panelTabs.length,
+      ArrowRight: (index + 1) % panelTabs.length, Home: 0, End: panelTabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    event.stopPropagation();
+    panelTabs[next].focus();
+    panelTabs[next].click();
+  };
+}
+const ui = reviewControls(document.body, "");
+const adapter = createHtmlReview({
+  baseUrl: () => $("frame").src,
+  highlightColor: () => getComputedStyle($("pane-comments")).getPropertyValue("--focus").trim(),
+  api, selectedElements, selected: () => S.selected, hash: () => S.hash, pathOf,
+  label(el) {
+    const name = el.getAttribute("aria-label")?.trim();
+    if (name) return name;
+    if (el.id || el.classList.length) return label(el);
+    const parent = el.parentElement?.closest("[id], [class]");
+    return parent ? label(parent) + " " + el.localName : el.localName;
+  },
+  structureChanged: bodyChanged,
+  origin(el) { return originTarget(modelAt(pathOf(el))); },
+  resolveOrigin(target) {
+    if (!target || !S.model) return null;
+    const el = S.model.querySelector('['+S.originAttr+'="'+CSS.escape(S.hash+"|"+target)+'"]');
+    const live = el && resolvePath(pathOf(el));
+    return live?.localName === el?.localName && live?.id === el?.id && live?.textContent === el?.textContent ? live : null;
+  },
+  select, document: () => doc,
+}, ui);
+const openGuidelines = version => showTab("guidelines", version);
+const guides = createGuidelinesPanel({ pane: $("pane-guidelines"), ui, adapter, go: openGuidelines,
+  assetUrl: file => "/lib/" + encodeURIComponent(ID) + "/" + file });
+const review = createReviewPanel({ openGuidelines, comments: $("pane-comments"), versions: $("pane-versions"),
+  adapter, ui, versionsChanged: refreshLibInfo, redraw: () => { needDraw = true; }, message: flash });
+window.addEventListener("pagehide", event => { if (!event.persisted) review.dispose(); });
 
 const exp = ID ? initExport({
   pane: $("pane-export"), overlay: $("xp-overlay"), api, currentHtml, isDirty: () => isDirty(), record: recordExport, showState: (key) => setPreviewState(key), animNow: () => S.anim, onAnimationChange: () => refreshAnim(),
@@ -1431,12 +1560,8 @@ const TEXT_INPUT = /^(text|search|number|url|email|tel)$/;
 const isTextField = (t) => t?.tagName === "TEXTAREA" || (t?.tagName === "INPUT" && TEXT_INPUT.test(t.type));
 document.addEventListener("focusin", (e) => { if (isTextField(e.target)) e.target._focusValue = e.target.value; }, true);
 
-// 계층 빈 곳 오른쪽 클릭과 + 버튼: 최상위(body)에 만들기·붙여넣기
+// 계층 빈 곳 오른쪽 클릭: 최상위(body)에 만들기·붙여넣기
 $("tree").addEventListener("contextmenu", (e) => { if (e.defaultPrevented) return; e.preventDefault(); openMenu(e.clientX, e.clientY, doc?.body); });
-$("tree-add").addEventListener("click", (e) => {
-  const r = e.currentTarget.getBoundingClientRect();
-  openMenu(r.left, r.bottom + 4, S.selected && S.selected.isConnected ? S.selected : doc?.body);
-});
 
 /** 계층 단축키(유니티와 같은 조합). 글자 칸에서 고치는 중이거나 화면 글자를 드래그해 골랐으면 브라우저 기본 동작을 둔다. */
 function hierarchyKey(e, typing) {
@@ -1455,6 +1580,7 @@ function hierarchyKey(e, typing) {
 }
 
 function onKey(e) {
+  if (document.querySelector("dialog[open]")) return;
   const mod = e.ctrlKey || e.metaKey;
   const active = e.target.ownerDocument === document ? document.activeElement : e.target;
   const typing = isTextField(active);
@@ -1468,7 +1594,7 @@ function onKey(e) {
     if (typing) active.blur();
     e.key.toLowerCase() === "y" || e.shiftKey ? redo() : undo();
   }
-  else if (e.key === "Escape" && !typing && S.selected) { S.selected = null; S.selPath = null; needDraw = true; renderTree(); renderPanel(); }
+  else if (e.key === "Escape" && !typing && S.selected) { S.secondary.clear(); S.selected = null; S.selPath = null; needDraw = true; renderTree(); renderPanel(); }
 }
 document.addEventListener("keydown", onKey);
 
@@ -1510,7 +1636,10 @@ async function duplicatePreset() {
 }
 async function restoreVersion(v) {
   const lost = isDirty() ? "\n저장하지 않은 화면 변경은 사라집니다." : "";
-  if (!confirm(`${v.at} 버전으로 되돌릴까요?\n지금 파일은 이전 버전 기록에 남으므로 다시 되돌릴 수 있습니다.${lost}`)) return;
+  const choice = await ui.modal({ name: "restore-version", title: "이전 버전으로 되돌리기",
+    content: ui.node("p", `${v.at} 버전을 새 버전으로 저장합니다. 현재 파일은 버전 기록에 남습니다.${lost}`),
+    choices: [["cancel","취소"],["restore","버전 복원"]] });
+  if (!choice) return;
   try {
     await postJson(`/api/${encodeURIComponent(ID)}/restore`, { file: v.file });
     await discardAndReload(); await refreshLibInfo();
@@ -1547,6 +1676,7 @@ function showHelp() {
   dlg.showModal();
 }
 const inLibrary = () => !$("back").hidden;
+const openThemePicker = createThemePicker({ server: true });
 const EDITOR_MENUS = [
   { label: "파일", items: () => [
     { label: "저장", icon: "save", key: "Ctrl+S", disabled: !isDirty() || !S.editable, run: () => save() },
@@ -1555,7 +1685,7 @@ const EDITOR_MENUS = [
     { label: "폴더로 옮기기", icon: "folder-move", disabled: !inLibrary(), sub: () => [{ label: "폴더 없음", icon: "inbox", checked: !S.meta?.folder, run: () => moveToFolder("") }, ...LIB.folders.map((f) => ({ label: "　".repeat(f.split("/").length - 1) + f.split("/").pop(), checked: S.meta?.folder === f, tip: f, run: () => moveToFolder(f) }))] },
     null,
     { label: "원본 새 탭에서 열기", icon: "external", run: () => window.open(`/lib/${encodeURIComponent(ID)}/component.html`, "_blank", "noopener") },
-    { label: "라이브러리로", icon: "arrow-left", disabled: !inLibrary(), run: () => { location.href = "/lib/"; } },
+    { label: "WebD 스튜디오로 돌아가기", icon: "arrow-left", disabled: !inLibrary(), run: () => { location.href = "/lib/"; } },
   ] },
   { label: "편집", items: () => {
     const sel = selLive(), can = S.struct.ok, clip = readClip();
@@ -1580,6 +1710,7 @@ const EDITOR_MENUS = [
     ];
   } },
   { label: "보기", items: () => [
+    { label: "화면 테마…", run: openThemePicker },
     { label: "계층 패널 떼어 내기", icon: "panel-float", checked: LAYOUT.treeFloat, run: () => setFloat("tree", !LAYOUT.treeFloat) },
     { label: "오른쪽 패널 떼어 내기", icon: "panel-float", checked: LAYOUT.panelFloat, run: () => setFloat("panel", !LAYOUT.panelFloat) },
     { label: "패널 배치 초기화", icon: "panel-dock", run: resetLayout },
@@ -1598,6 +1729,9 @@ const EDITOR_MENUS = [
     { label: "스타일 탭", icon: "rules", checked: currentTab === "rules", run: () => showTab("rules") },
     { label: "CSS 원문 탭", icon: "code", checked: currentTab === "css", run: () => showTab("css") },
     { label: "내보내기 탭", icon: "download", checked: currentTab === "export", run: () => showTab("export") },
+    { label: "코멘트 탭", icon: "comment", checked: currentTab === "comments", run: () => showTab("comments") },
+    { label: "지침 탭", icon: "rules", checked: currentTab === "guidelines", run: () => showTab("guidelines") },
+    { label: "버전 탭", icon: "history", checked: currentTab === "versions", run: () => showTab("versions") },
   ] },
   { label: "상태", items: () => {
     const times = animTimes().times, has = S.anim.length > 0;
@@ -1617,7 +1751,7 @@ const EDITOR_MENUS = [
     { label: "배율", icon: "scale-2", disabled: !exp?.ready(), sub: () => [1, 2, 3, 4].map((s) => ({ label: `${s}x`, icon: `scale-${s}`, checked: exp.scale() === s, run: () => exp.setScale(s) })) },
     { label: "내보낸 폴더 열기", icon: "folder-open", disabled: !exp?.hasExport(), run: () => exp.reveal() },
     null,
-    { label: "묶음 시트에 넣기", icon: "layers", disabled: !inLibrary() || !LIB.atlases.length, tip: "묶음 시트에 넣기\n저장한 묶음 시트에 이 프리셋을 더합니다. 새 묶음 시트는 라이브러리 목록의 내보내기 메뉴에서 만듭니다.", sub: () => LIB.atlases.map((a) => ({ label: `${a.name} · ${a.members.length}개`, checked: a.members.includes(ID), run: () => addToAtlas(a) })) },
+    { label: "묶음 시트에 넣기", icon: "layers", disabled: !inLibrary() || !LIB.atlases.length, tip: "묶음 시트에 넣기\n저장한 묶음 시트에 이 프리셋을 더합니다. 새 묶음 시트는 프리셋 목록의 내보내기 메뉴에서 만듭니다.", sub: () => LIB.atlases.map((a) => ({ label: `${a.name} · ${a.members.length}개`, checked: a.members.includes(ID), run: () => addToAtlas(a) })) },
   ] },
   { label: "도움말", items: () => [{ label: "단축키", icon: "info", run: showHelp }] },
 ];
