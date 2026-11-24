@@ -2,6 +2,7 @@
 :root {
   color-scheme: light;
   --bg: #EAE8E2; --panel: #FAF9F6; --line: #D7D4CB; --text: #242820; --muted: #666A62;
+  --diff-add: #356644; --diff-remove: #92433E;
   --accent: #A44625; --on-accent: #FFFFFF; --focus: #A44625; --code-bg: #FFFFFF; --stage: #DCD9D1;
   --chrome: #FAF9F6; --chrome-line: #D7D4CB; --chrome-text: #242820; --chrome-muted: #666A62;
   --chrome-control: #FFFFFF; --chrome-control-line: #C9C6BB; --chrome-control-hover: #F1EFE8; --chrome-control-hover-line: #8C8F86;
@@ -14,6 +15,7 @@
   :root {
     color-scheme: dark;
     --bg: #1C201E; --panel: #252A27; --line: #424841; --text: #EEEDE7; --muted: #B8BEB5;
+    --diff-add: #9BC8A7; --diff-remove: #E6A59D;
     --accent: #EBA17D; --on-accent: #271A13; --focus: #EBA17D; --code-bg: #1D221F; --stage: #141815;
     --chrome: #252A27; --chrome-line: #424841; --chrome-text: #EEEDE7; --chrome-muted: #B8BEB5;
     --chrome-control: #303A32; --chrome-control-line: #586257; --chrome-control-hover: #39453B; --chrome-control-hover-line: #B6C2B3;
@@ -32,11 +34,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .ui-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 .ui-checkerboard { background: conic-gradient(var(--checker-a) 25%, var(--checker-b) 0 50%, var(--checker-a) 0 75%, var(--checker-b) 0) 0 0 / 20px 20px; }
 .ui-control { border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--text); cursor: pointer; }
-.ui-control:hover { border-color: var(--muted); }
+.ui-field { padding: 6px 8px; font: inherit; color: var(--text); background: var(--code-bg); border: 1px solid var(--chrome-control-line); border-radius: 4px; }
+.ui-control:disabled { opacity: .55; cursor: default; }
+.ui-control:not(:disabled):hover { border-color: var(--muted); }
 .ui-chrome-control { border: 1px solid var(--chrome-control-line); border-radius: 5px; background: var(--chrome-control); color: var(--chrome-text); cursor: pointer; }
 .ui-chrome-control:not(:disabled):hover { border-color: var(--chrome-control-hover-line); background: var(--chrome-control-hover); }
 .ui-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
-.ui-primary:hover { filter: brightness(1.08); }
+.ui-primary:not(:disabled):hover { filter: brightness(1.08); }
 /* 아이콘(icons.mjs)과 툴팁(tooltip.mjs): 설명은 화면에 늘어놓지 않고 툴팁으로만 */
 .ic { display: inline-flex; flex: 0 0 auto; line-height: 0; }
 .ic svg { display: block; }

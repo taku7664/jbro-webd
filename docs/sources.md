@@ -4,6 +4,8 @@ WebD는 아래 자료의 **구조와 판단 기준**을 참고해 우리 말로 
 
 ## 자료별로 가져온 것
 
+WebD 스튜디오의 썸네일 호버는 켄 번즈 효과에서 시작 구도와 끝 구도를 달리하는 방식을 참고했다. 1초 대기, 확대율과 이동 거리는 목록에서 카드를 비교하는 상황에 맞춰 정했다. [Apple iMovie 사용 설명서](https://support.apple.com/en-ph/guide/imovie/movc6e02f503/mac)
+
 | 자료 (커밋) | 라이선스 | 가져온 것 | WebD 위치 |
 |---|---|---|---|
 | [Impeccable](https://github.com/pbakaus/impeccable) (613fbf8) / [impeccable.style](https://impeccable.style/) | Apache-2.0 | 화면 모드 4개와 모드별 허용 범위, Operate에서 세계가 빌려주는 것은 서체·팔레트·밀도·시그니처 하나뿐이라는 규칙(mode-operate), 품질 하한선과 브라우저 표면, AI 기본값 군집과 따뜻한 주제에서 자주 나오는 모델 기본값(new-work 「Calibration」), 색 전략 4가지와 쓰는 장면으로 밝기 정하기, 작업 명령 체계(critique·audit·polish 등), 사용자 검토 전에 명백한 결함을 거르는 자동 비평, PRODUCT.md·DESIGN.md 분리 | `reference/modes.md`, `visual-quality.md`, `craft-floor.md`, `ai-tells.md`, `ops/`, `verify.md` |

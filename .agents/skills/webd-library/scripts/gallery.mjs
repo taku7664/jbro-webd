@@ -13,6 +13,8 @@ import { readFileSync } from "node:fs";
 import { iconSvg } from "../editor/icons.mjs";
 import { KINDS, KIND_LABEL, folderOf, kindOf, ro } from "./folders.mjs";
 
+const THEME_PICKER_JS = readFileSync(new URL("../editor/ui-themes.mjs", import.meta.url), "utf8").replace(/^export /gm, "");
+const THEME_PICKER_CSS = readFileSync(new URL("../editor/ui-themes.css", import.meta.url), "utf8");
 const UI_THEME = readFileSync(new URL("../editor/theme.css", import.meta.url), "utf8");
 // 편집기와 같은 툴팁: 설명은 화면에 늘어놓지 않고 data-tip 툴팁으로만(목록 페이지는 file://로도 열리므로 코드를 그대로 넣는다)
 const TOOLTIP_JS = readFileSync(new URL("../editor/tooltip.mjs", import.meta.url), "utf8").replace(/^export /gm, "");
@@ -55,39 +57,55 @@ function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
  * @param {boolean} [o.server]  라이브러리 서버(/lib/)가 내주는 목록이면 true: 카드를 누르면 편집기가 열린다.
  *                              false(파일로 연 index.html)면 편집은 명령 복사로 하고, 서버로 여는 방법을 위에 알린다.
  */
-export function renderGallery(entries, { libPath, generatedAt, categories, cli = "library.mjs", server = false, tree = null, suggestions = [] }) {
+export function renderGallery(entries, { libPath, generatedAt, categories, cli = "library.mjs", server = false, theme = "system", tree = null, suggestions = [] }) {
   const data = entries.map((e) => ({
     id: e.id, name: e.name, description: e.description, category: e.category, kind: kindOf(e), folder: folderOf(e), tags: e.tags,
     createdAt: e.createdAt, updatedAt: e.updatedAt, versions: e.versions, source: e.source, style: e.style,
     viewport: e.viewport, background: e.background ?? null, html: e.html, path: e.path,
   }));
   return `<!doctype html>
-<html lang="ko">
+<html lang="ko" data-ui-theme="${esc(theme)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WebD 프리셋 라이브러리</title>
+<title>WebD 스튜디오</title>
 <style>${UI_THEME}</style>
+<style>${THEME_PICKER_CSS}</style>
 <style>${MENUBAR_CSS}</style>
 <style>
   body { margin: 0; font: 400 15px/1.6 var(--font); }
   a { color: inherit; text-underline-offset: 3px; }
 
   .page { max-width: 1440px; margin: 0 auto; padding: 24px 24px 64px; }
-  header.top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px;
-               padding: 20px 24px; border-radius: 6px; }
+  .workspace-head { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 20px; align-items: start;
+                    padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+  header.top { display: flex; align-items: center; gap: 8px; min-height: 40px; }
   h1 { font-size: 26px; font-weight: 700; }
   .where { font-size: 12px; }
   .where code { font-family: var(--mono); font-size: 12px; }
 
-  .bar { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(120px, 1fr)) minmax(260px, 2fr) minmax(160px, 1fr);
-         gap: 12px; align-items: end; padding: 18px; margin-top: 18px; }
+  .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: start; }
   .bar label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
-  .bar input, .bar select { font: inherit; font-size: 14px; padding: 7px 9px; min-height: 38px; width: 100%; }
-  .period { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; }
+  .bar input, .bar select { font: inherit; font-size: 14px; padding: 7px 9px; min-height: 40px; min-width: 0; width: 100%; }
+  .bar .q { position: relative; }
+  .q > .ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+  .q input { padding-left: 38px; cursor: text; }
+  .bar .tool { display: inline-flex; justify-content: center; align-items: center; gap: 6px; padding: 0 12px; min-height: 40px; font: inherit; font-size: 14px; }
+  .bar .tool[aria-expanded="true"] { border-color: var(--accent); }
+  #sort { field-sizing: content; width: auto; justify-self: end; }
+  .bar #folder-toggle { display: none; min-width: 0; }
+  .filter-fields { grid-column: 1 / -1; display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px; }
+  .page.filters-open .filter-fields { display: grid; }
+  .period { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .period label { flex: 1 1 130px; }
+  .period[hidden] { display: none; }
   .period span { color: var(--muted); }
-  .status { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0 0; font-size: 13px; color: var(--muted); }
-  .status { align-items: center; }
+  .status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
+  .status h2 { margin: 0; font-size: 20px; color: var(--text); overflow-wrap: anywhere; }
+  .applied { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .applied:empty { display: none; }
+  .applied button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere;
+                    min-height: 30px; padding: 3px 9px; border-radius: 16px; font: inherit; font-size: 12px; }
   .status .right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
   .bgswitch { display: inline-flex; align-items: center; gap: 0; margin: 0; padding: 0; border: 0; }
   .bgswitch legend { float: left; margin-right: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -107,15 +125,15 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .status button { font: inherit; font-size: 13px; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 
   .group { margin-top: 28px; }
-  .group h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 18px; font-weight: 700; }
-  .group h2 small { font-size: 13px; font-weight: 400; color: var(--muted); font-family: var(--mono); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
+  .group h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+  .group h3 small { font-size: 12px; font-weight: 400; color: var(--muted); font-family: var(--mono); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 248px), 1fr)); gap: 14px; }
 
   .item { display: flex; flex-direction: column; min-width: 0; }
   .item:hover { border-color: var(--muted); }
-  .frame { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); border-radius: 4px 4px 0 0; }
+  .frame { position: relative; width: 100%; aspect-ratio: 8 / 5; max-height: 180px; overflow: hidden; border-bottom: 1px solid var(--line); border-radius: 4px 4px 0 0; }
   .frame:not(.ui-checkerboard) { background: var(--panel); }
-  .frame iframe { position: absolute; top: 0; left: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .frame iframe { position: absolute; top: 50%; left: 50%; translate: -50% -50%; border: 0; pointer-events: none; }
   .frame.ui-checkerboard iframe { color-scheme: light; }
   .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .body > .actions { margin-top: auto; padding-top: 8px; }
@@ -134,14 +152,27 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .actions a, .actions button { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; text-decoration: none; }
   .actions .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .frame-link { display: block; color: inherit; cursor: pointer; }
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .frame iframe { scale: 1; transition: scale 200ms ease-out, translate 200ms ease-out; }
+    body:not(.dragging) .frame-link:hover iframe {
+      scale: 1.16; translate: calc(-50% - 3px) calc(-50% + 4px);
+      transition-duration: 1600ms; transition-delay: 1s;
+      transition-timing-function: cubic-bezier(.36, 0, .18, 1);
+    }
+  }
   .frame-link:hover .frame { box-shadow: inset 0 0 0 2px var(--accent); }
   .frame-link:focus-visible { outline-offset: -2px; }
   .actions .quiet { margin-left: auto; align-self: center; padding: 6px 2px; font-weight: 400; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
   .serve-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; padding: 10px 14px; font-size: 13px; }
   .serve-note code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
   .serve-note button { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; }
-  .empty { margin: 48px 0; color: var(--muted); }
-  .empty strong { display: block; color: var(--text); font-size: 18px; margin-bottom: 4px; }
+  .empty { display: grid; justify-items: center; align-content: center; min-height: clamp(220px, 38vh, 360px); padding: 28px 16px;
+           border-top: 1px solid var(--line); text-align: center; color: var(--muted); }
+  .empty > .ic { color: var(--accent); margin-bottom: 14px; }
+  .empty > .ic svg { width: 30px; height: 30px; }
+  .empty strong { color: var(--text); font-size: 18px; }
+  .empty p { margin: 5px 0 0; font-size: 14px; text-wrap: balance; }
+  .empty button { margin-top: 12px; padding: 7px 14px; font: inherit; font-size: 14px; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg);
            padding: 8px 14px; border-radius: 3px; font-size: 13px; opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
   .toast.on { opacity: 1; }
@@ -207,8 +238,6 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .atlas-out .busy .ic svg { animation: ui-spin .9s linear infinite; }
   @keyframes ui-spin { to { transform: rotate(360deg); } }
   .origbg { cursor: help; }
-  .empty { cursor: help; }
-  .empty strong { margin: 0; }
 
   /* 메뉴 바 · 선택 · 묶음 시트 서랍 */
   header.top { align-items: center; }
@@ -311,14 +340,37 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .move-menu button:hover, .move-menu button:focus-visible { background: var(--accent); color: var(--on-accent); outline: none; }
   .move-menu button:hover .ic, .move-menu button:focus-visible .ic { color: var(--on-accent); }
 
+  .item .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .item .actions { align-items: center; justify-content: space-between; }
+  .actions .card-more { font-size: 21px; line-height: 1; }
+  .preset-detail { width: min(420px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+    padding: 20px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .preset-detail::backdrop { background: rgb(12 16 22 / .45); }
+  .preset-detail header { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+  .preset-detail h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+  .preset-detail header button, .detail-actions > * { min-height: 36px; padding: 6px 10px; font: inherit; }
+  .preset-detail > * + * { margin-top: 14px; }
+  .preset-detail .facts { display: grid; }
+  .detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+  .detail-actions > * { display: flex; align-items: center; gap: 7px; text-decoration: none; }
   @media (max-width: 900px) {
+    .workspace-head { grid-template-columns: 1fr; gap: 12px; padding-bottom: 14px; }
     .shell { grid-template-columns: 1fr; }
-    .tree { position: static; max-height: none; }
-    .bar { grid-template-columns: 1fr 1fr; }
-    .bar .q, .bar .period-wrap { grid-column: 1 / -1; }
+    .tree { display: none; position: static; max-height: min(42vh, 360px); }
+    .page.folder-open .tree { display: grid; }
+    .bar .q { grid-column: 1 / -1; }
+    .bar #folder-toggle { display: inline-flex; }
+    #folder-label { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar .tool, .bar input, .bar select, .applied button, .empty button, .tree-btn, .tree-node button.tw, .tree-tools .ibtn,
+    .item .actions .ui-control, .detail-actions > *, .preset-detail header button { min-height: 44px; }
+    .tree-tools .ibtn, .tree-node button.tw, .card-more { min-width: 44px; }
+    :root { --appbar-h: 44px; }
+    .appbar .mb-top { min-height: 44px; min-width: 44px; }
   }
   @media (max-width: 480px) {
     .page { padding: 20px 16px 48px; }
+    .filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filter-fields .period-choice { grid-column: 1 / -1; }
     .grid { grid-template-columns: 1fr; }
   }
   @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
@@ -327,34 +379,47 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
 <body>
 <div class="appbar"><nav id="menubar" aria-label="메뉴"></nav></div>
 <div class="page">
-  <header class="top ui-top">
-    <h1 class="ui-title">프리셋 라이브러리</h1>
-    <p class="where ui-meta"><span id="total"></span><span class="info" tabindex="0" data-tip="${tip(`라이브러리\n생성 ${generatedAt.slice(0, 16).replace("T", " ")}\n${libPath}`)}">${ic("info")}<span class="sr">라이브러리 정보</span></span></p>
-  </header>
+  <div class="workspace-head">
+    <header class="top">
+      <h1 class="ui-title">WebD 스튜디오</h1>
+      <span class="info" tabindex="0" data-tip="${tip(`프리셋 저장소\n생성 ${generatedAt.slice(0, 16).replace("T", " ")}\n${libPath}`)}">${ic("info")}<span class="sr">프리셋 저장소 정보</span></span>
+    </header>
+    <form class="bar" id="bar" role="search" aria-label="프리셋 검색" onsubmit="return false">
+      <label class="q">${ic("search")}<input id="q" class="ui-control" type="search" aria-label="프리셋 검색" placeholder="이름, 설명, 태그로 검색" autocomplete="off"></label>
+      <button type="button" class="tool ui-control" id="folder-toggle" aria-controls="tree" aria-expanded="false">${ic("folder")}<span id="folder-label">모든 프리셋</span>${ic("chevron-down")}</button>
+      <button type="button" class="tool ui-control" id="filter-toggle" aria-controls="filter-fields" aria-expanded="false">필터${ic("chevron-down")}</button>
+      <select id="sort" class="ui-control" aria-label="프리셋 정렬">
+        <option value="created:desc">최신순</option>
+        <option value="created:asc">저장일 오래된순</option>
+        <option value="updated:desc">수정일 최신순</option>
+        <option value="updated:asc">수정일 오래된순</option>
+        <option value="name:asc">이름 가나다순</option>
+        <option value="name:desc">이름 역순</option>
+        <option value="kind:asc">종류별</option>
+      </select>
+      <div class="filter-fields ui-surface" id="filter-fields">
+        <label data-tip="종류&#10;컴포넌트·화면·무늬·아이콘·토큰·효과 중 무엇을 저장했는지로 거릅니다."><span class="lb">${ic("rules")}종류</span><select id="kind" class="ui-control"><option value="">전체</option>${KINDS.map((k) => `<option value="${k}">${KIND_LABEL[k]}</option>`).join("")}</select></label>
+        <label><span class="lb">${ic("tag")}태그</span><select id="tag" class="ui-control"><option value="">전체</option></select></label>
+        <label class="period-choice"><span class="lb">${ic("calendar")}기간</span><select id="period-mode" class="ui-control"><option value="all">전체 기간</option><option value="custom">직접 지정</option></select></label>
+        <div class="period" id="date-range" hidden>
+          <label>시작일<input id="from" class="ui-control" type="date"></label>
+          <label>종료일<input id="to" class="ui-control" type="date"></label>
+        </div>
+      </div>
+      <div class="applied" id="applied" role="group" aria-label="적용한 필터"></div>
+    </form>
+  </div>
 ${server ? "" : `  <p class="serve-note ui-surface" id="serve-note"><span class="warn-chip" tabindex="0" data-tip="${tip(`파일로 연 목록\n카드를 눌러 바로 편집할 수 없습니다. 명령을 복사해 터미널에서 실행하면 편집기가 열립니다.\nnode "${cli}" open`)}">${ic("warn")}파일로 연 목록</span><button type="button" class="ui-control" id="copy-open" data-tip="${tip(`편집기 여는 명령 복사\nnode "${cli}" open`)}">${ic("terminal")}명령 복사</button></p>
 `}
-  <form class="bar ui-surface" id="bar" role="search" onsubmit="return false">
-    <label class="q"><span class="lb">${ic("search")}검색</span><input id="q" class="ui-control" type="search" placeholder="이름, 설명, 태그" autocomplete="off"></label>
-    <label data-tip="종류&#10;컴포넌트·화면·무늬·아이콘·토큰·효과 중 무엇을 저장했는지로 거릅니다. 정리는 왼쪽 폴더로 합니다."><span class="lb">${ic("rules")}종류</span><select id="kind" class="ui-control"><option value="">전체</option>${KINDS.map((k) => `<option value="${k}">${KIND_LABEL[k]}</option>`).join("")}</select></label>
-    <label><span class="lb">${ic("tag")}태그</span><select id="tag" class="ui-control"><option value="">전체</option></select></label>
-    <div class="period-wrap"><label data-tip="기간&#10;정렬 기준 날짜(저장일·수정일)로 거릅니다."><span class="lb">${ic("calendar")}기간</span>
-      <span class="period"><input id="from" class="ui-control" type="date" aria-label="시작일"><span>~</span><input id="to" class="ui-control" type="date" aria-label="종료일"></span></label></div>
-    <label><span class="lb">${ic("sort")}정렬</span><select id="sort" class="ui-control">
-      <option value="created:desc">저장일 최신순</option>
-      <option value="created:asc">저장일 오래된순</option>
-      <option value="updated:desc">수정일 최신순</option>
-      <option value="updated:asc">수정일 오래된순</option>
-      <option value="name:asc">이름 가나다순</option>
-      <option value="name:desc">이름 역순</option>
-      <option value="kind:asc">종류별</option>
-    </select></label>
-  </form>
-  <div class="status"><span id="count" aria-live="polite"></span>
-    <span class="sel-chip" id="sel-chip" hidden><span id="sel-count"></span><button type="button" id="sel-clear" class="ibtn" aria-label="선택 해제" data-tip="선택 해제&#10;Esc">${ic("clear")}</button></span>
-  </div>
   <div class="shell">
     <aside class="tree ui-surface" id="tree" aria-label="폴더"></aside>
-    <main id="list"></main>
+    <main aria-labelledby="result-title">
+      <div class="status">
+        <h2 id="result-title">모든 프리셋</h2><span id="count" aria-live="polite"></span>
+        <span class="sel-chip" id="sel-chip" hidden><span id="sel-count"></span><button type="button" id="sel-clear" class="ibtn" aria-label="선택 해제" data-tip="선택 해제&#10;Esc">${ic("clear")}</button></span>
+      </div>
+      <div id="list"></div>
+    </main>
   </div>
 </div>
 ${server ? `<aside class="drawer ui-surface" id="atlas" aria-labelledby="atlas-title" hidden>
@@ -389,6 +454,7 @@ ${server ? `<aside class="drawer ui-surface" id="atlas" aria-labelledby="atlas-t
 <script>
 ${TOOLTIP_JS}
 ${MENUBAR_JS}
+${THEME_PICKER_JS}
 initTooltips();
 (() => {
   const IC = ${embed(Object.fromEntries(ICON_LIST.map((n) => [n, iconSvg(n)])))};
@@ -399,6 +465,7 @@ initTooltips();
   const TREE = ${embed(tree ?? { folders: [] })};
   const SUGGEST = ${embed(suggestions ?? [])};
   const SERVER = ${server ? "true" : "false"};
+  const openThemePicker = createThemePicker({ server: SERVER });
   const EDIT_CMD = (id) => ${embed(`node "${cli}" edit `)} + JSON.stringify(id) + ${embed(` --lib "${libPath}"`)};
   const OPEN_CMD = ${embed(`node "${cli}" open --lib "${libPath}"`)};
   const LIB_PATH = ${embed(libPath)};
@@ -421,11 +488,20 @@ initTooltips();
   // 태그 목록
   [...new Set(DATA.flatMap((d) => d.tags))].sort((a, b) => a.localeCompare(b, "ko"))
     .forEach((t) => els.tag.append(new Option("#" + t, t)));
-  $("total").textContent = "전체 " + DATA.length + "개";
+
 
   // 보기 설정 복원 (이 브라우저에만 남음)
   try { const s = JSON.parse(localStorage.getItem(KEY) || "{}"); for (const k in els) if (s[k] != null) els[k].value = s[k]; } catch {}
   if (!els.sort.value) els.sort.value = "created:desc";
+
+  const periodMode = $("period-mode");
+  function setPeriodMode(custom) {
+    periodMode.value = custom ? "custom" : "all";
+    $("date-range").hidden = !custom;
+    if (!custom) { els.from.value = ""; els.to.value = ""; }
+  }
+  setPeriodMode(Boolean(els.from.value || els.to.value));
+  periodMode.onchange = () => { setPeriodMode(periodMode.value === "custom"); update(); };
 
   // ---------- 가상 폴더 ----------
   // cur: null = 모든 프리셋, "" = 폴더 없음, "a/b" = 그 폴더(하위 폴더 포함)
@@ -440,6 +516,23 @@ initTooltips();
   const ancestors = (f) => { const out = []; let x = f; while (x) { out.push(x); x = parentOf(x); } return out; };
   const inFolder = (d, f) => f === null ? true : f === "" ? !d.folder : (d.folder === f || d.folder.startsWith(f + "/"));
   const realFolder = () => typeof cur === "string" && cur !== "";
+  const compact = matchMedia("(max-width: 900px)");
+  const viewPanels = [["folder", "folder-toggle"], ["filters", "filter-toggle"]];
+  function showViewPanel(panel) {
+    const page = $("bar").closest(".page");
+    for (const [name, toggle] of viewPanels) {
+      page.classList.toggle(name + "-open", panel === name);
+      $(toggle).setAttribute("aria-expanded", String(panel === name));
+    }
+  }
+  for (const [name, id] of viewPanels) {
+    $(id).onclick = () => {
+      const open = $(id).getAttribute("aria-expanded") !== "true";
+      showViewPanel(open ? name : null);
+      if (open && name === "folder") $("tree").querySelector(".is-on .tree-btn")?.focus({ preventScroll: true });
+    };
+  }
+  compact.addEventListener("change", () => showViewPanel(null));
   function allFolders() {
     const s = new Set();
     for (const f of TREE.folders || []) for (const a of ancestors(f)) s.add(a);
@@ -473,7 +566,10 @@ initTooltips();
       ? el("button", { type: "button", class: "tw", "aria-label": closed.has(f) ? "펼치기" : "접기", onclick: () => { closed.has(f) ? closed.delete(f) : closed.add(f); saveClosed(); renderTree(); } }, ic(closed.has(f) ? "chevron-right" : "chevron-down"))
       : el("span", { class: "tw", "aria-hidden": "true" });
     const btn = el("button", { type: "button", class: "tree-btn", "data-tip": f ? f + "\\n" + n + "개(하위 폴더 포함)" : null,
-      onclick: () => { cur = f; saveCur(); renderTree(); update(); syncSel(); } }, ic(icn), el("span", { class: "tn", text: label }), el("span", { class: "tc", text: String(n) }));
+      onclick: () => {
+        cur = f; saveCur(); renderTree(); update(); syncSel();
+        if (compact.matches) { showViewPanel(null); $("folder-toggle").focus(); }
+      } }, ic(icn), el("span", { class: "tn", text: label }), n && !on ? el("span", { class: "tc", text: String(n) }) : null);
     li.append(tw, btn);
     if (SERVER && f !== null) {
       li.addEventListener("dragover", (e) => { if (!dragIds) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; li.classList.add("drop"); });
@@ -525,7 +621,7 @@ initTooltips();
     if (editing) { const i = $("tree-edit-input"); i.focus(); i.select(); }
   }
   function applySuggest() { post("/folders/suggest", {}).then((j) => reloadWith("폴더 제안을 적용했습니다: " + j.applied.map((a) => a.folder + " " + a.moved.length + "개").join(", "))).catch(() => {}); }
-  function startEdit(mode) { if (mode === "rename" && !realFolder()) return; editing = { mode }; renderTree(); }
+  function startEdit(mode) { if (mode === "rename" && !realFolder()) return; if (compact.matches) showViewPanel("folder"); editing = { mode }; renderTree(); }
   function removeCur() {
     if (!realFolder()) return;
     const n = DATA.filter((d) => inFolder(d, cur)).length;
@@ -598,31 +694,13 @@ initTooltips();
     const iframe = el("iframe", { src: href, title: d.name + " 미리보기", loading: "lazy", tabindex: "-1",
                                   width: String(vp.width), height: String(vp.height) });
     if (bgMode === "neutral") iframe.srcdoc = neutralDoc(d.html, "./" + encodeURIComponent(d.id) + "/");
-    const frame = el("div", { class: d.background ? "frame" : "frame ui-checkerboard", "data-w": vp.width, "data-h": vp.height }, iframe);
-    const chips = el("ul", { class: "chips", "aria-label": "분류와 태그" },
-      el("li", {}, el("button", { type: "button", "data-kind": "kind", "data-tip": "종류\\n누르면 이 종류만 봅니다.", text: LABEL[d.kind] || d.kind, onclick: () => { els.kind.value = d.kind; update(); } })),
-      ...d.tags.map((t) => el("li", {}, el("button", { type: "button", text: "#" + t, onclick: () => { els.tag.value = t; update(); } }))));
-    const facts = el("ul", { class: "facts" },
-      el("li", {}, "저장 ", el("time", { datetime: d.createdAt, text: stamp(d.createdAt) })),
-      d.updatedAt !== d.createdAt ? el("li", {}, "수정 ", el("time", { datetime: d.updatedAt, text: stamp(d.updatedAt) })) : null,
-      d.versions > 1 ? el("li", { text: "버전 " + d.versions }) : null,
-      d.source && d.source.project ? el("li", { text: "출처 " + d.source.project }) : null,
-      cur === null && d.folder ? el("li", { class: "fold", "data-tip": "폴더\\n" + d.folder }, ic("folder"), d.folder.split("/").join(" › ")) : null);
-    const copyButtons = [
-      el("button", { type: "button", class: "ui-control ibtn", "aria-label": "HTML 복사", "data-tip": "HTML 복사\\n컴포넌트 HTML 전체를 복사합니다.", onclick: () => copy(d.html, "HTML을 복사했습니다") }, ic("code")),
-      el("button", { type: "button", class: "ui-control ibtn", "aria-label": "ID 복사", "data-tip": "ID 복사\\n" + d.id, onclick: () => copy(d.id, "ID를 복사했습니다: " + d.id) }, ic("hash"))];
-    const actions = SERVER
-      ? el("div", { class: "actions" },
-          el("span", { class: "spacer" }),
-          el("button", { type: "button", class: "ui-control ibtn", "aria-label": "폴더로 옮기기", "aria-haspopup": "menu", "data-tip": "폴더로 옮기기\\n고른 카드가 있으면 함께 옮깁니다. 카드를 왼쪽 폴더로 끌어도 됩니다.",
-            onclick: (e) => openMoveMenu(e.currentTarget, selected.has(d.id) ? [...selected] : [d.id]) }, ic("folder-move")),
-          ...copyButtons,
-          el("a", { class: "ui-control ibtn", href, target: "_blank", rel: "noopener", "aria-label": "원본 열기", "data-tip": "원본 열기\\n저장된 component.html을 새 탭에서 엽니다." }, ic("external")),
-          el("a", { class: "ui-control", href: editHref(d.id) + "#export", "data-tip": "내보내기\\n편집기의 내보내기 탭을 엽니다." }, ic("download"), "내보내기"))
-      : el("div", { class: "actions" },
-          el("span", { class: "spacer" }),
-          ...copyButtons,
-          el("button", { type: "button", class: "ui-control ibtn", "aria-label": "편집 명령 복사", "data-tip": "편집 명령 복사\\n편집기를 여는 명령을 복사합니다. 터미널에 붙여 넣으면 편집 화면이 열립니다.", onclick: () => copy(EDIT_CMD(d.id), "편집 명령을 복사했습니다.") }, ic("terminal")));
+    const frame = el("div", { class: d.background ? "frame" : "frame ui-checkerboard" }, iframe);
+    if (bgMode === "original" && d.background) frame.style.backgroundColor = d.background;
+    const more = el("button", { type: "button", class: "card-more ibtn ui-control", "aria-haspopup": "dialog",
+      "aria-label": d.name + " 상세 및 작업", onclick: () => showCardDetails(d, href, more) }, "⋯");
+    const actions = el("div", { class: "actions" }, more, SERVER
+      ? el("a", { class: "ui-control", href: editHref(d.id) + "#export" }, ic("download"), "내보내기")
+      : el("button", { type: "button", class: "ui-control", onclick: () => copy(EDIT_CMD(d.id), "편집 명령을 복사했습니다.") }, ic("terminal"), "편집 명령 복사"));
     // 썸네일 왼쪽 위: 편집(파일로 연 목록에서는 열기). 카드에 마우스를 올리거나 포커스하면 나온다
     const quick = SERVER
       ? el("a", { class: "quick-edit ui-primary", href: editHref(d.id), "data-tip": "편집\\n편집기에서 엽니다." }, ic("edit"), "편집")
@@ -638,7 +716,7 @@ initTooltips();
         el("h3", { class: "name" }, el("a", { ...linkAttrs, text: d.name })),
         d.description ? el("p", { class: "desc", text: d.description }) : null,
         bgMode === "neutral" ? origBg(d.background) : null,
-        chips, facts, actions));
+        cardChips(d, false), actions));
     if (SERVER) {
       art.draggable = true;
       art.addEventListener("dragstart", (e) => {
@@ -652,6 +730,44 @@ initTooltips();
     return art;
   }
 
+  function cardChips(d, all) {
+    function filter(field, value, button) {
+      const dialog = button.closest("dialog");
+      if (dialog) dialog.close();
+      els[field].value = value; update();
+      $("q").focus({ preventScroll: true });
+    }
+    const chip = (field, value, text) => el("li", {}, el("button", { type: "button", "data-kind": field,
+      onclick: e => filter(field, value, e.currentTarget) }, text));
+    const tags = all ? d.tags : d.tags.slice(0, 2);
+    return el("ul", { class: "chips", "aria-label": "분류와 태그" },
+      all || !tags.length ? chip("kind", d.kind, LABEL[d.kind] || d.kind) : null,
+      ...tags.map(tag => chip("tag", tag, "#" + tag)));
+  }
+
+  function showCardDetails(d, href, anchor) {
+    const dialog = el("dialog", { class: "preset-detail", "aria-labelledby": "detail-title" });
+    const action = (label, icon, run) => el("button", { type: "button", class: "ui-control",
+      onclick: () => { dialog.close(); run(); } }, ic(icon), label);
+    const facts = el("ul", { class: "facts" },
+      el("li", {}, "저장 ", el("time", { datetime: d.createdAt, text: stamp(d.createdAt) })),
+      d.updatedAt !== d.createdAt ? el("li", {}, "수정 ", el("time", { datetime: d.updatedAt, text: stamp(d.updatedAt) })) : null,
+      d.versions > 1 ? el("li", { text: "버전 " + d.versions }) : null,
+      d.source && d.source.project ? el("li", { text: "출처 " + d.source.project }) : null,
+      d.folder ? el("li", { class: "fold", "data-tip": "폴더\\n" + d.folder }, ic("folder"), d.folder.split("/").join(" › ")) : null);
+    dialog.append(el("header", {}, el("h2", { id: "detail-title", text: d.name }),
+      el("button", { type: "button", class: "ui-control", onclick: () => dialog.close() }, "닫기")));
+    if (d.description) dialog.append(el("p", { class: "desc", text: d.description }));
+    dialog.append(cardChips(d, true), facts, el("div", { class: "detail-actions" },
+      action("HTML 복사", "code", () => copy(d.html, "HTML을 복사했습니다")),
+      action("ID 복사", "hash", () => copy(d.id, "ID를 복사했습니다: " + d.id)),
+      SERVER ? action("폴더로 옮기기", "folder-move", () => openMoveMenu(anchor, selected.has(d.id) ? [...selected] : [d.id])) : null,
+      el("a", { class: "ui-control", href, target: "_blank", rel: "noopener", onclick: () => dialog.close() }, ic("external"), "원본 열기")));
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
   function origBg(value) {
     if (!value) return el("p", { class: "origbg", "data-tip": "원래 배경\\n지정 없음(브라우저 기본 흰색)" }, el("i", { "aria-hidden": "true", style: "background:#fff" }), el("code", { text: "기본" }));
     const sw = el("i", { "aria-hidden": "true" }); sw.style.background = value;
@@ -660,22 +776,50 @@ initTooltips();
 
   const ro = new ResizeObserver((entries) => { for (const e of entries) fit(e.target); });
   function fit(frame) {
-    const w = Number(frame.dataset.w), h = Number(frame.dataset.h), s = frame.clientWidth / w;
-    frame.style.height = Math.round(h * s) + "px";
-    frame.firstChild.style.transform = "scale(" + s + ")";
+    const preview = frame.firstElementChild;
+    const scale = Math.min(frame.clientWidth / preview.width, frame.clientHeight / preview.height, 1);
+    preview.style.transform = "scale(" + scale + ")";
+  }
+
+  function renderAppliedFilters() {
+    const row = $("applied");
+    row.replaceChildren();
+    function chip(label, remove) {
+      row.append(el("button", { type: "button", class: "ui-control", "aria-label": label + " 해제", onclick: () => {
+        remove(); update(); (row.querySelector("button") || $("filter-toggle")).focus();
+      } }, label, ic("clear")));
+    }
+    if (els.kind.value) chip("종류 · " + LABEL[els.kind.value], () => { els.kind.value = ""; });
+    if (els.tag.value) chip("태그 · " + els.tag.value, () => { els.tag.value = ""; });
+    const from = els.from.value, to = els.to.value;
+    if (from || to) {
+      const range = from && to ? from + " ~ " + to : from ? from + "부터" : to + "까지";
+      chip("기간 · " + range, () => setPeriodMode(false));
+    }
   }
 
   function update() {
     persist();
+    renderAppliedFilters();
+    const folder = cur === null ? "모든 프리셋" : cur || "폴더 없음";
+    $("folder-label").textContent = folder;
+    $("result-title").textContent = folder.split("/").join(" › ");
     const { list, key, dateKey } = filtered();
-    const root = $("list"); root.replaceChildren();
-    const where = cur === null ? "" : cur === "" ? "폴더 없음 · " : cur.split("/").join(" › ") + " · ";
-    $("count").textContent = where + (list.length === DATA.length ? list.length + "개 표시" : DATA.length + "개 중 " + list.length + "개 표시");
-    if (!DATA.length) { root.append(el("p", { class: "empty", tabindex: "0", "data-tip": "비어 있음\\nwebd로 만든 화면에서 ‘이 부분 라이브러리에 저장해 줘’라고 하면 여기에 쌓입니다." }, el("strong", { text: "저장한 프리셋 없음" }))); return; }
-    if (!list.length) { root.append(el("p", { class: "empty", tabindex: "0", "data-tip": "결과 없음\\n다른 폴더를 고르거나 기간·필터를 넓혀 보세요." }, el("strong", { text: realFolder() ? "이 폴더에 맞는 프리셋 없음" : "조건에 맞는 프리셋 없음" }))); return; }
+    const root = $("list"); ro.disconnect(); root.replaceChildren();
+    $("count").textContent = list.length + "개";
+    if (!list.length) {
+      const hasConditions = els.q.value.trim() || $("applied").childElementCount;
+      const noMatches = DATA.length > 0 && hasConditions;
+      const title = !DATA.length ? "아직 저장한 프리셋이 없습니다" : noMatches ? "조건에 맞는 프리셋이 없습니다" : "이 폴더는 비어 있습니다";
+      const detail = noMatches
+        ? el("button", { type: "button", class: "ui-control", text: "필터 초기화", onclick: () => { resetFilters(); els.q.focus(); } })
+        : el("p", { text: !DATA.length ? "WebD에서 만든 UI를 프리셋으로 저장하면 여기에 모입니다." : "다른 폴더에서 프리셋을 이곳으로 옮길 수 있습니다." });
+      root.append(el("div", { class: "empty" }, ic(noMatches ? "search" : "library"), el("strong", { text: title }), detail));
+      return;
+    }
     for (const [label, items] of groups(list, key, dateKey)) {
       const grid = el("div", { class: "grid" }, ...items.map(card));
-      root.append(el("section", { class: "group" }, label ? el("h2", {}, label, el("small", { text: items.length + "개" })) : null, grid));
+      root.append(el("section", { class: "group" }, label ? el("h3", {}, label, el("small", { text: items.length + "개" })) : null, grid));
     }
     root.querySelectorAll(".frame").forEach((f) => { fit(f); ro.observe(f); });
     syncSel();
@@ -710,7 +854,7 @@ initTooltips();
   function trash(ids) {
     if (!SERVER || !ids.length) return;
     const head = ids.length === 1 ? "‘" + nameOf(ids[0]) + "’을" : ids.length + "개를";
-    if (!confirm(head + " 휴지통으로 옮길까요?\\n라이브러리의 .trash 폴더로 옮겨지며 바로 지우지는 않습니다. 내보낸 파일은 그대로 남습니다.")) return;
+    if (!confirm(head + " 휴지통으로 옮길까요?\\n프리셋 저장소의 .trash 폴더로 옮겨지며 바로 지우지는 않습니다. 내보낸 파일은 그대로 남습니다.")) return;
     post("/items/remove", { ids }).then((j) => { selected.clear(); reloadWith(j.removed.length + "개를 휴지통으로 옮겼습니다."); }).catch(() => {});
   }
   /** 고른 프리셋을 각자 내보내기 설정(export.json)대로 하나씩 내보낸다 */
@@ -823,7 +967,7 @@ initTooltips();
     loadAtlases();
   }
 
-  function resetFilters() { els.q.value = ""; els.kind.value = ""; els.tag.value = ""; els.from.value = ""; els.to.value = ""; els.sort.value = "created:desc"; update(); }
+  function resetFilters() { els.q.value = ""; els.kind.value = ""; els.tag.value = ""; setPeriodMode(false); els.sort.value = "created:desc"; update(); }
   function showHelp() {
     let dlg = $("help");
     if (!dlg) {
@@ -846,7 +990,7 @@ initTooltips();
       { label: "폴더 지우기", icon: "trash", disabled: !SERVER || !realFolder(), tip: "폴더 지우기\\n안의 프리셋과 하위 폴더는 한 단계 위로 올라갑니다. 프리셋은 지우지 않습니다.", run: removeCur },
       { label: "폴더 제안 적용", icon: "wand", disabled: !SERVER || !SUGGEST.length || !DATA.some((d) => !d.folder), tip: suggestTip(), run: applySuggest },
       null,
-      { label: "라이브러리 경로 복사", icon: "folder-open", tip: "라이브러리 경로 복사\\n" + LIB_PATH, run: () => copy(LIB_PATH, "라이브러리 경로를 복사했습니다.") },
+      { label: "프리셋 저장 경로 복사", icon: "folder-open", tip: "프리셋 저장 경로 복사\\n" + LIB_PATH, run: () => copy(LIB_PATH, "프리셋 저장 경로를 복사했습니다.") },
       { label: "편집기 여는 명령 복사", icon: "terminal", disabled: SERVER, tip: "편집기 여는 명령 복사\\n파일로 연 목록에서는 카드를 눌러 바로 편집할 수 없습니다. 이 명령을 터미널에서 실행하세요.", run: () => copy(OPEN_CMD, "명령을 복사했습니다. 터미널에 붙여 넣으세요.") },
     ] },
     { label: "편집", items: () => [
@@ -860,6 +1004,7 @@ initTooltips();
       { label: "휴지통으로", icon: "trash", key: "Delete", disabled: !SERVER || !selected.size, run: () => trash([...selected]) },
     ] },
     { label: "보기", items: () => [
+      { label: "화면 테마…", run: openThemePicker },
       { label: "미리보기 배경", icon: "bg-original", sub: () => [
         { label: "원래 배경", checked: bgMode === "original", run: () => setBg("original") },
         { label: "중립 배경", checked: bgMode === "neutral", tip: "중립 배경\\n모든 카드를 같은 중립 회색 위에서 비교합니다. 저장된 파일은 바뀌지 않습니다.", run: () => setBg("neutral") }] },
