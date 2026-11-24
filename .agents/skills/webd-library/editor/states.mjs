@@ -1,4 +1,4 @@
-// states.mjs — 조각의 "상태"(호버·누름·비활성·선택됨 …)를 CSS 선택자에서 찾고, 미리보기·내보내기에서 똑같이 건다.
+// states.mjs — 조각의 "상태"(호버·누름·비활성·선택됨 …)를 CSS 선택자에서 찾고, CSS 상태를 미리보기·내보내기에 건다(편집기 입력 이벤트는 preview-input.mjs).
 // 편집기(브라우저)·내보내기(헤드리스 페이지)·테스트(Node)가 함께 쓴다. 설계: docs/EXPORT-DESIGN.md 4·6절.
 //
 // 상태는 요소 종류가 아니라 CSS 규칙에서 생긴다. 찾는 것:
@@ -22,7 +22,7 @@ export const PSEUDO_STATES = ["hover", "active", "focus-visible", "focus-within"
 export function rewriteStateSelectors(css) {
   const text = String(css);
   const re = /(?<!::[\w-]*):(hover|active|focus-visible|focus-within|focus|checked|disabled)(?![\w-])/g;
-  const fix = (prelude) => prelude.replace(re, (_, n) => `:is(:${n},[data-webd-${n}])`);
+  const fix = (prelude) => prelude.replace(re, (_, n) => n === 'focus-visible' ? ':is(:focus-visible,[data-webd-focus-visible]):where(:not([data-webd-pointer-focus]))' : `:is(:${n},[data-webd-${n}])`);
   let out = "", start = 0;
   const stack = [];   // "rule" | "at"
   for (let i = 0; i < text.length; i++) {
@@ -42,7 +42,7 @@ export function rewriteStateSelectors(css) {
 
 /** 선택자 하나(쉼표 없음)의 가상 클래스도 같은 식으로(편집기 스타일 탭에서 지금 상태에 걸리는 규칙을 찾을 때) */
 export function rewriteStateSelector(sel) {
-  return String(sel).replace(/(?<!::[\w-]*):(hover|active|focus-visible|focus-within|focus|checked|disabled)(?![\w-])/g, (_, n) => `:is(:${n},[data-webd-${n}])`);
+  return String(sel).replace(/(?<!::[\w-]*):(hover|active|focus-visible|focus-within|focus|checked|disabled)(?![\w-])/g, (_, n) => n === 'focus-visible' ? ':is(:focus-visible,[data-webd-focus-visible]):where(:not([data-webd-pointer-focus]))' : `:is(:${n},[data-webd-${n}])`);
 }
 
 /**

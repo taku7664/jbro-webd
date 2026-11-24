@@ -13,7 +13,7 @@ test("rewriteStateSelectors: 규칙 선택자의 상태 가상 클래스만 :is(
 .e::after:hover { x: 3 }
 .f:hovering { x: 4 }`;
   const out = rewriteStateSelectors(css);
-  assert.match(out, /^\.a:is\(:hover,\[data-webd-hover\]\), \.b:not\(:is\(:disabled,\[data-webd-disabled\]\)\):is\(:focus-visible,\[data-webd-focus-visible\]\) \{/);
+  assert.match(out, /^\.a:is\(:hover,\[data-webd-hover\]\), \.b:not\(:is\(:disabled,\[data-webd-disabled\]\)\):is\(:focus-visible,\[data-webd-focus-visible\]\):where\(:not\(\[data-webd-pointer-focus\]\)\) \{/);
   assert.match(out, /content: ":hover";/, "선언 값은 그대로");
   assert.match(out, /@media \(any-hover: hover\) \{ \.c:is\(:active,\[data-webd-active\]\)/, "@media 조건은 그대로, 안쪽 규칙은 바꿈");
   assert.match(out, /::-webkit-scrollbar-thumb:hover \{/, "가상 요소 바로 뒤는 그대로");
