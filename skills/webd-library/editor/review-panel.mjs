@@ -29,14 +29,30 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
     selectionChanged();
     await refresh();
   }), true), "comment-add");
-  const filter = named(select("코멘트 상태", [["open","열린 코멘트"],["closed","닫힌 코멘트"],["","전체"]]), "comment-filter");
+  let selectedFilter = "open", allThreads = [];
+  const filters = named(node("div", "", "review-filters"), "comment-filter");
+  filters.setAttribute("role", "group");
+  filters.setAttribute("aria-label", "코멘트 상태");
+  const filterButtons = new Map();
+  for (const [key, label] of [["open", "열림"], ["closed", "닫힘"], ["all", "전체"]]) {
+    const count = node("span", "0", "review-count");
+    const btn = button("", () => {
+      selectedFilter = key;
+      renderComments({threads:allThreads, hash:visibleHash});
+    });
+    btn.dataset.filter = key;
+    btn.setAttribute("aria-pressed", String(key === selectedFilter));
+    btn.append(count, node("span", label));
+    filters.append(btn);
+    filterButtons.set(key, {btn, count});
+  }
   const order = named(select("정렬", [["desc","최근 활동순"],["asc","오래된 활동순"]]), "comment-order");
   const tools = node("div", "", "review-tools");
   add.prepend(icon("plus"));
   const composeFoot = node("div", "", "review-compose-foot");
   composeFoot.append(add);
   composer.append(composeHead, input, composeFoot);
-  tools.append(filter, order);
+  tools.append(filters, order);
   const list = named(node("div"), "comment-list");
   comments.replaceChildren(composer, tools, list);
   const history = named(node("div"), "version-list");
@@ -52,7 +68,7 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
   versionBar.append(historyCount, prune);
   const currentVersion = node("div", "", "review-current");
   versions.replaceChildren(currentVersion, versionBar, history);
-  filter.onchange = order.onchange = run(refresh);
+  order.onchange = run(refresh);
   input.oninput = selectionChanged;
   function selectionChanged() {
     const label = selectionLabel(true);
@@ -80,16 +96,30 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
     const stamp = node("time", dateFormat.format(new Date(t.updated)), "review-date");
     stamp.dateTime = t.updated;
     stamp.title = new Date(t.updated).toLocaleString();
-    row.append(head, node("p", t.text, "review-body"));
+    function bubble(author, text) {
+      const block = node("div", "", "review-message");
+      block.dataset.author = author;
+      block.append(node("b", author === "ai" ? "AI 답변" : "내 요청"), node("p", text, "review-body"));
+      return block;
+    }
+    row.append(head, bubble("user", t.text));
     for (const [i, reply] of t.replies.entries()) {
-      const replyBlock = node("div", "", "review-reply");
-      replyBlock.append(node("b", reply.author === "ai" ? "AI 답글" : "추가 요청"), node("p", reply.text));
+      const replyBlock = bubble(reply.author, reply.text);
       row.append(replyBlock);
       if (reply.author !== "ai") continue;
       const actions = node("div", "", "review-actions review-compare");
-      for (const [key,title] of [["before","Before"],["after","After"]]) {
-        actions.append(button(title, run(async () => preview((await details()).replies[i][key], title,
-          reply.anchor || t.originalAnchor || t.anchor, key === "before" ? reply.beforeTarget : null))));
+      if (adapter.compare) {
+        const compare = button("변경 전후 비교", run(async () => {
+          const revision = (await details()).replies[i];
+          await adapter.compare(revision, t);
+        }));
+        compare.prepend(icon("layout-sheet"));
+        actions.append(compare);
+      } else {
+        for (const [key,title] of [["before","Before"],["after","After"]]) {
+          actions.append(button(title, run(async () => preview((await details()).replies[i][key], title,
+            reply.anchor || t.originalAnchor || t.anchor, key === "before" ? reply.beforeTarget : null))));
+        }
       }
       const diff = named(node("pre"), "diff-" + t.id + "-" + i);
       diff.hidden = true;
@@ -134,7 +164,14 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
   // 폴링 중 바뀌지 않은 카드는 그대로 둬 펼친 diff와 키보드 포커스를 보존한다.
   const cards = new Map();
   function renderComments(data) {
-    visible = data.threads;
+    allThreads = data.threads;
+    const closed = allThreads.filter(t => t.state === "closed").length;
+    const counts = {all:allThreads.length, closed, open:allThreads.length - closed};
+    for (const [key, {btn, count}] of filterButtons) {
+      count.textContent = String(counts[key]);
+      btn.setAttribute("aria-pressed", String(key === selectedFilter));
+    }
+    visible = allThreads.filter(t => selectedFilter === "all" || (t.state === "closed") === (selectedFilter === "closed"));
     visibleHash = data.hash;
     const next = new Map();
     for (const thread of visible) {
@@ -187,7 +224,7 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
     if (active !== "comments" && active !== "versions") return;
     loading = true;
     let data;
-    try { data = await call(active, "list", active === "comments" ? { state: filter.value, order: order.value } : {}); }
+    try { data = await call(active, "list", active === "comments" ? { order: order.value } : {}); }
     finally { if (seq === generation) loading = false; }
     if (seq !== generation) return;
     const signature = JSON.stringify(data);
@@ -202,7 +239,7 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
       const current = container.querySelectorAll("article");
       const row = current[Math.min(index, current.length - 1)];
       const replacement = row && [...row.querySelectorAll("button")].find(b => b.textContent === focused.textContent);
-      (replacement || row?.querySelector("button") || (active === "comments" ? filter : versions)).focus();
+      (replacement || row?.querySelector("button") || (active === "comments" ? filterButtons.get(selectedFilter).btn : versions)).focus();
     }
   }
   let loading = false;

@@ -97,7 +97,7 @@ guidelines restore archive --version <구버전파일명> --revision <liveRevisi
 1. `comments list <id> --state pending --order asc`로 미처리 목록을 읽습니다. `open`은 미처리와 확인 대기, `waiting`은 확인 대기, `closed`는 닫힌 스레드입니다. 정렬 기준은 최근 활동 시각이며 기본은 내림차순입니다. `--target button:2`처럼 요소별 조회도 가능합니다.
 2. `comments show <id> --thread <스레드ID>`로 요청과 기존 답글을 읽고 그때 받은 `hash`와 `thread.revision`을 함께 보관합니다. 남은 초안을 확인하고 응답의 `editingHtml`을 별도 HTML 파일로 편집합니다. 이 편집용 원문에는 연결할 요소 식별자가 들어 있습니다. 이동·이름 변경 시 유지하고 복제본에서는 제거합니다.
 3. `comments apply <id> --thread <스레드ID> --base-hash <읽은해시> --revision <읽은revision> --file <수정.html> --text "무엇을 바꿨는지"`로 적용합니다. 성공할 때 새 버전과 답글이 함께 남습니다. 문서나 스레드가 바뀌었다는 충돌이 반환되면 최신 요청을 다시 읽고 수정본을 재검토합니다. 기존 수정본에 최신 번호만 붙여 재시도하지 않습니다.
-4. 완료된 건은 열린 스레드의 확인 대기로 남깁니다. 사용자는 편집기에서 변경 내역·Before·After를 검토하고 추가 요청하거나 직접 닫습니다. AI가 스레드를 닫지 않습니다. CLI에서 사용자는 `comments request <id> --thread <스레드ID> --text "추가 요청"`, `comments close <id> --thread <스레드ID>`를 쓸 수 있습니다.
+4. 완료된 건은 열린 스레드의 확인 대기로 남깁니다. 사용자는 편집기에서 변경 내역과 ‘변경 전후 비교’의 겹쳐 보기·전후 전환으로 결과를 검토하고 추가 요청하거나 직접 닫습니다. AI가 스레드를 닫지 않습니다. CLI에서 사용자는 `comments request <id> --thread <스레드ID> --text "추가 요청"`, `comments close <id> --thread <스레드ID>`를 쓸 수 있습니다.
 5. CLI로 새 의견을 남기려면 `comments targets <id>`에서 대상과 해시를 확인하고 `comments add <id> --target button:2 --base-hash <해시> --text "좌우 여백을 줄여 주세요"`를 사용합니다. 작성 시 위치·현재 판·스냅샷은 별도로 보관하고 실제 편집을 저장할 때 요소 식별자를 반영합니다. 외부 변경으로 위치가 모호하면 사용자가 현재 요소를 선택해 다시 연결합니다. CLI에서는 `comments rebind <id> --thread <스레드ID> --target button:2 --base-hash <현재해시>`를 사용합니다.
 
 편집기에서 변경을 저장할 때는 덮어쓰기와 새 버전 중 선택합니다. CLI `save --id <id> --file <수정.html>`은 새 버전을 만들며 사용자가 현재 버전에 덮어쓰도록 지정한 경우 `--mode overwrite`를 붙입니다. 버전 탭과 다음 CLI 명령으로 저장본을 관리합니다.

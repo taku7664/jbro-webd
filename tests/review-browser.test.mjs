@@ -219,10 +219,15 @@ test("편집기 코멘트 → CLI 적용 → 브라우저 Before·초안·저장
     const capture = await c.send("Page.captureScreenshot",{format:"png"});
     writeFileSync(process.env.WEBD_REVIEW_CAPTURE,Buffer.from(capture.data,"base64"));
   }
-  await openReply("글자 크기","Before");
+  await openReply("글자 크기","변경 전후 비교");
   await until(()=>document.querySelector("#review-preview")?.open && document.querySelector("#review-frame")?.contentDocument?.querySelector("style")?.textContent.includes("14px"));
+  await until(()=>document.querySelector("#review-after-frame")?.contentDocument?.querySelector("style")?.textContent.includes("20px"));
+  await c.evaluate(()=>document.querySelector('.comparison-switch [data-mode="after"]').click());
+  assert.equal(await c.evaluate(()=>document.querySelector(".comparison-viewport").dataset.mode),"after");
+  await c.evaluate(()=>document.querySelector('.comparison-switch [data-mode="split"]').click());
+  assert.equal(await c.evaluate(()=>document.querySelector(".comparison-bar input").hidden),false);
   assert.match(await c.evaluate(()=>document.querySelector("#review-frame")?.contentDocument?.querySelector("style").textContent),/12px/);
-  await c.evaluate(()=>document.querySelector("#review-preview button").click());
+  await c.evaluate(()=>document.querySelector('#review-preview button[value="cancel"]').click());
   assert.equal(await c.evaluate(()=>document.querySelector("#save").disabled),false);
   assert.deepEqual(JSON.parse(readFileSync(draftPath,"utf8")),draft);
   assert.equal(await c.evaluate(()=>document.querySelector("#frame").contentDocument.querySelectorAll("button").length),2);
@@ -266,7 +271,7 @@ test("편집기 코멘트 → CLI 적용 → 브라우저 Before·초안·저장
   await until(()=>document.querySelector("#comment-list").innerText.includes("16px 반영"));
   await openReply("좌우 여백","코멘트 닫기");
   await until(()=>document.querySelectorAll("#comment-list article").length===1);
-  await c.evaluate(()=>{const s=document.querySelector("#comment-filter"); s.value="closed"; s.dispatchEvent(new Event("change"));});
+  await c.evaluate(()=>{document.querySelector('#comment-filter [data-filter="closed"]').click();});
   await until(()=>document.querySelector("#comment-list small")?.textContent.includes("닫힘"));
   assert.equal(cli("comments","list","--state","closed").threads[0].id,threads[0].id);
   // 실제 이력을 정리한 후에도 닫힌 답글의 개별 스냅샷을 열 수 있다.
@@ -282,10 +287,10 @@ test("편집기 코멘트 → CLI 적용 → 브라우저 Before·초안·저장
   await until(()=>document.querySelector("#version-prune").disabled);
   assert.equal(cli("versions","list").total,20);
   await click("tab-comments");
-  await openReply("좌우 여백","Before");
+  await openReply("좌우 여백","변경 전후 비교");
   await until(()=>document.querySelector("#review-preview")?.open &&
     document.querySelector("#review-frame")?.contentDocument?.querySelector("style")?.textContent.includes("4px"));
-  await c.evaluate(()=>document.querySelector("#review-preview button").click());
+  await c.evaluate(()=>document.querySelector('#review-preview button[value="cancel"]').click());
   const latest = cli("versions","list");
   await click("tab-versions");
   await until(()=>document.querySelectorAll("#version-list article").length===19);
@@ -307,7 +312,7 @@ test("편집기 코멘트 → CLI 적용 → 브라우저 Before·초안·저장
       frame.contentDocument.readyState === "complete" && frame.contentDocument.querySelectorAll("button").length === 1;
   },currentHash);
   await c.evaluate(()=>{
-    document.querySelector("#review-preview button").click();
+    document.querySelector('#review-preview button[value="cancel"]').click();
     document.querySelector("#frame").contentDocument.querySelector("button").click();
   });
   const beforeRebind=read();
