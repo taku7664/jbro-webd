@@ -46,14 +46,15 @@
 //   POST /atlas/<이름>/reveal      묶음 출력 폴더 열기
 
 import { createServer } from "node:http";
-import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, watch, statSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync, watch, statSync } from "node:fs";
 import { join, dirname, normalize, extname, sep } from "node:path";
 import { tmpdir, networkInterfaces } from "node:os";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
-import { save, remove, loadEntries, detectBackground, CATEGORIES, localIso, writeIndex } from "./library.mjs";
+import { save, reviewAction, remove, loadEntries, detectBackground, CATEGORIES, localIso, writeIndex } from "./library.mjs";
 import { folderTree, suggestFolders, addFolder, renameFolder, removeFolder, moveItems, applySuggestions } from "./folders.mjs";
+import { readUiTheme, writeUiTheme } from "./ui-theme-store.mjs";
 import { renderGallery } from "./gallery.mjs";
 import { normalizeSpec, defaultSpec, outputDir, defaultExportRoot } from "./export/spec.mjs";
 
@@ -136,10 +137,11 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
     const same = (t) => { const a = Buffer.from(String(t ?? "")), b = Buffer.from(token); return a.length === b.length && timingSafeEqual(a, b); };
     const cookieToken = () => (req.headers.cookie || "").split(/;\s*/).map((c) => c.split("=")).find(([k]) => k === cookieName)?.[1];
     const authed = () => same(req.headers["x-webd-token"]) || same(url.searchParams.get("t")) || same(cookieToken());
-    const page = (file) => {
-      const headers = {};
+    const editorPage = () => {
+      const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" };
       if (same(url.searchParams.get("t"))) headers["set-cookie"] = `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict`;
-      return sendFile(res, file, headers);
+      const html = readFileSync(join(ASSETS, "editor.html"), "utf8");
+      return res.writeHead(200, headers).end(html.replace('<html lang="ko">', '<html lang="ko" data-ui-theme="' + readUiTheme(lib) + '">'));
     };
     try {
       if (req.method === "GET" && parts.length === 0) {
@@ -149,7 +151,7 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
       if (req.method === "GET" && parts[0] === "edit" && parts.length === 2) {
         if (!authed()) return send(res, 403, "토큰이 없거나 다릅니다. 터미널에 나온 주소로 여세요.");
         if (!allowed(parts[1])) return send(res, 404, "없는 항목");
-        return page(join(ASSETS, "editor.html"));
+        return editorPage();
       }
       if (req.method === "GET" && parts[0] === "assets" && parts.length === 2) return sendInside(res, ASSETS, parts[1]);
       if (req.method === "GET" && parts[0] === "lib" && parts.length === 1) {
@@ -191,6 +193,15 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
         if (ids.some((x) => !x || x.startsWith(".") || /[\\/]/.test(x) || !existsSync(join(lib, x, "meta.json")))) return json(res, 404, { error: "없는 프리셋이 섞여 있습니다." });
         const moved = ids.map((x) => ({ id: x, trash: remove(lib, x) }));
         return json(res, 200, { removed: moved.map((m) => m.id) });
+      }
+      if (url.pathname === "/preferences/theme") {
+        if (!authed()) return send(res, 403, "토큰이 없거나 다릅니다.");
+        if (req.method === "GET") return json(res, 200, { theme: readUiTheme(lib) });
+        if (req.method !== "POST") return send(res, 405, "지원하지 않는 요청");
+        const origin = req.headers.origin;
+        if (origin && !okHosts.some(host => origin === "http://" + host)) return send(res, 403, "다른 출처");
+        const body = await readJson(req);
+        return json(res, 200, { theme: writeUiTheme(lib, body?.theme) });
       }
       if (parts[0] === "folders") {
         // 가상 폴더(라이브러리 모드만). 바꾼 뒤에는 파일로 여는 index.html도 다시 만든다.
@@ -281,6 +292,10 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
         }
         const dir = join(lib, id), file = join(dir, "component.html"), draftPath = join(dir, ".draft.json"), specPath = join(dir, "export.json");
         const action = parts[2] ?? "";
+        if (req.method === "POST" && ["comments","versions","guidelines"].includes(action)) {
+          const input = await readJson(req);
+          return json(res, 200, reviewAction(lib, id, action, input.action, input));
+        }
         if (req.method === "GET" && action === "") {
           const html = readFileSync(file, "utf8");
           const meta = JSON.parse(readFileSync(join(dir, "meta.json"), "utf8"));
@@ -305,7 +320,7 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
           try {
             const p = join(tmp, "component.html");
             writeFileSync(p, body.html);
-            const r = save(lib, { file: p, id });
+            const r = save(lib, { file: p, id, mode: body.mode, targetMap: body.baseHash === hashOf(current) ? body.targetMap : null, baseHash: body.force ? null : body.baseHash });
             const html = readFileSync(file, "utf8");
             const ch = watchers.get(id); if (ch) ch.lastHash = hashOf(html);
             if (existsSync(draftPath)) rmSync(draftPath, { force: true });
@@ -322,7 +337,7 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
         if (req.method === "GET" && action === "history") {
           // 이전 버전 목록(새것부터). 파일 이름은 저장 시각이다.
           const hist = join(dir, "history");
-          const files = existsSync(hist) ? readdirSync(hist).filter((f) => /\.html$/i.test(f) && !f.startsWith(".")).sort().reverse() : [];
+          const {files} = reviewAction(lib, id, "versions", "list");
           return json(res, 200, { versions: files.map((f) => ({ file: f, at: historyTime(f), bytes: statSync(join(hist, f)).size })) });
         }
         if (req.method === "POST" && action === "restore") {
@@ -453,7 +468,7 @@ function galleryHtml(lib) {
     const background = "background" in e ? e.background : detectBackground(html);
     return { ...e, background, html, path: join(lib, e.id, "component.html") };
   });
-  return renderGallery(entries, { libPath: lib, generatedAt: localIso(), categories: CATEGORIES, cli: CLI, server: true, tree: folderTree(lib, entries), suggestions: suggestFolders(entries) });
+  return renderGallery(entries, { libPath: lib, generatedAt: localIso(), categories: CATEGORIES, cli: CLI, server: true, theme: readUiTheme(lib), tree: folderTree(lib, entries), suggestions: suggestFolders(entries) });
 }
 
 /** history 파일 이름(2026-11-11T115032+0900.html, 같은 초면 -2)을 읽기 쉬운 시각으로 */

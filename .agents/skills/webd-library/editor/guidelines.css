@@ -1,0 +1,36 @@
+.guide-pane { --guide-space: 14px; }
+.guide-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin: 3px 0 10px; }
+.guide-head > p:last-child { width: 100%; }
+.guide-head h2 { margin: 0; font-size: 19px; letter-spacing: -.035em; }
+.guide-head p, .guide-empty { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.guide-ref-form label { display: block; font-size: 12px; font-weight: 650; }
+.guide-content textarea, .guide-ref-form textarea { margin-top: 6px; line-height: 1.7; }
+.guide-content textarea { min-height: 9rem; padding: 10px 12px; }
+.guide-toolbar, .guide-section-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.guide-toolbar { margin-top: 8px; justify-content: flex-end; }
+.guide-toolbar button:first-child:not(.ui-primary) { margin-right: auto; }
+.guide-head .guide-status { margin: 0; color: var(--muted); font-size: 12px; }
+.guide-status:empty { margin: 0; }
+.guide-references { padding-top: var(--guide-space); margin-top: 20px; border-top: 1px solid var(--line); }
+.guide-section-head { justify-content: space-between; margin-bottom: 10px; }
+.guide-section-head h3 { margin: 0; font-size: 14px; }
+.guide-list { display: grid; gap: 10px; }
+.guide-ref { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 7px; background: var(--code-bg); }
+.guide-ref:has(.guide-thumbnail) { display: grid; grid-template-columns: minmax(64px, 28%) 1fr; align-items: start; }
+.guide-ref .guide-thumbnail { display: block; width: 100%; padding: 0; margin: 8px 0 8px 8px; max-width: calc(100% - 8px); overflow: hidden; border: 0; }
+.guide-thumbnail img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--stage); }
+.guide-full-photo { display: block; margin: auto; max-width: 100%; max-height: 68dvh; object-fit: contain; }
+.guide-ref .guide-thumbnail:focus-visible { outline-offset: -2px; }
+.guide-ref-body { padding: 10px 12px; overflow-wrap: anywhere; }
+.guide-ref-body p { margin: 3px 0 7px; white-space: pre-wrap; }
+.guide-ref-body .ui-control { font-size: 11px; }
+.guide-readonly { white-space: pre-wrap; padding: 12px; background: var(--code-bg); border-inline-start: 2px solid var(--accent); }
+.guide-ref-form { display: grid; gap: 10px; }
+.guide-ref-form input, .guide-ref-form select { width: 100%; min-width: 0; }
+.guide-pane [hidden], .guide-ref-form [hidden] { display: none; }
+.review-current > button { grid-column: 2; justify-self: start; }
+.panel-head { container-type: inline-size; }
+@container (max-width: 440px) {
+  .panel-head .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .panel-head .tabs button { min-height: 32px; }
+}

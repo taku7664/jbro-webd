@@ -176,10 +176,12 @@ test("편집 서버: 저장하면 새 버전·history, 그새 파일이 바뀌�
     // 예전 hash로 저장 → 409
     const stale = await req(p, "POST", `/api/${eid}/save`, { headers: T, body: { html, baseHash: g.json.hash } });
     assert.equal(stale.status, 409);
-    const forced = await req(p, "POST", `/api/${eid}/save`, { headers: T, body: { html, baseHash: g.json.hash, force: true } });
+    const forced = await req(p, "POST", `/api/${eid}/save`, { headers: T, body: { html: html.replace("12px 16px", "15px 16px"), baseHash: g.json.hash, force: true } });
     assert.equal(forced.status, 200);
     assert.equal(forced.json.meta.versions, 3);
     assert.equal(readdirSync(join(dir, "history")).length, 2, "같은 초에 저장해도 history가 덮이지 않음");
+    const unchanged = await req(p, "POST", `/api/${eid}/save`, { headers: T, body: { html:forced.json.html, baseHash:forced.json.hash, mode:"new" } });
+    assert.equal(unchanged.json.meta.versions,3,"같은 내용을 다시 저장해도 빈 버전이 생기지 않음");
 
     assert.equal((await req(p, "POST", `/api/${eid}/save`, { headers: T, body: { html: "<p>조각</p>", baseHash: forced.json.hash } })).status, 400);
     assert.equal((await req(p, "POST", `/api/${eid}/draft`, { headers: T, body: "null" })).status, 200);

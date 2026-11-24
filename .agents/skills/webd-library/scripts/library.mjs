@@ -10,7 +10,7 @@
 //   index.html              목록 갤러리 (save·remove 때마다 다시 만듦)
 //
 // 명령:
-//   save   --file <html> --name <이름> [--id <id>] [--kind component|screen|pattern|token|effect] [--folder "잿빛 등대/대사창"]
+//   save   --file <html> --name <이름> [--id <id>] [--mode new|overwrite] [--kind component|screen|pattern|token|effect] [--folder "잿빛 등대/대사창"]
 //          [--category <분류>] [--tags a,b] [--desc <설명>]
 //          [--project <프로젝트>] [--source <원본 파일>] [--style <디자인 근거>] [--viewport 1200x720]
 //   list   [--sort created|updated|name|category] [--order asc|desc] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
@@ -32,13 +32,19 @@
 //
 // 종료 코드: 0 성공 · 1 사용 오류 · 3 대상 없음
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, renameSync, copyFileSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
-import { homedir } from "node:os";
+import { readFileSync, writeFileSync, mkdirSync, existsSync, readdirSync, renameSync } from "node:fs";
+import { basename, extname, join, resolve } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { mkdtempSync, rmSync } from "node:fs";
+import { guidelines, currentGuidelines } from "./guidelines.mjs";
+import { bindOnSave, comments, deletedAnchorsOnSave, versions, revision, withPreset, writeAtomic } from "./review.mjs";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { spawn, fork } from "node:child_process";
+import { isDeepStrictEqual } from "node:util";
 import { watch } from "node:fs";
 import { randomBytes } from "node:crypto";
+import { UI_THEMES } from "../editor/ui-themes.mjs";
+import { readUiTheme, writeUiTheme } from "./ui-theme-store.mjs";
 import { renderGallery } from "./gallery.mjs";
 import { KINDS, ro, normFolder, folderOf, kindOf, addFolder, moveItems, renameFolder, removeFolder, suggestFolders, applySuggestions, folderTree } from "./folders.mjs";
 
@@ -230,10 +236,59 @@ function isSingleButton(html) {
 // ---------- 명령 ----------
 
 export function save(lib, o) {
+  if (o.id && existsSync(join(lib, o.id, "meta.json"))) {
+    return withPreset(lib, o.id, () => saveContent(lib, o), dir => finishPendingSave(lib, dir));
+  }
+  return saveContent(lib, o);
+}
+
+export function reviewAction(lib, id, group, action, options = {}) {
+  return withPreset(lib, id, dir => {
+    if (group === "guidelines") return guidelines(dir, action, options);
+    if (group === "versions") return versions(dir, action, options.version);
+    return comments(dir, action, options, (html, mode) => {
+      if (!/<html[\s>]/i.test(html)) throw usage("완성된 HTML 문서가 필요합니다.");
+      const tmp = mkdtempSync(join(tmpdir(), "webd-review-"));
+      try {
+        const file = join(tmp, "component.html");
+        writeFileSync(file, html);
+        saveContent(lib, { file, id, mode });
+      } finally { rmSync(tmp, { recursive: true, force: true }); }
+    });
+  }, dir => finishPendingSave(lib, dir));
+}
+
+function finishPendingSave(lib, dir) {
+  const pending = join(dir, ".save-pending.json");
+  if (!existsSync(pending)) return;
+  const { baseHash, html, meta, historyFile, previousGuidelines } = JSON.parse(readFileSync(pending, "utf8"));
+  const component = join(dir, "component.html");
+  const previous = readFileSync(component,"utf8"), current = revision(previous);
+  if (current !== baseHash && current !== revision(html)) {
+    throw Object.assign(usage("보류 중인 저장과 현재 HTML이 충돌합니다."), {status:409});
+  }
+  if (historyFile) {
+    const path = join(dir,"history",historyFile);
+    if (!existsSync(path)) writeAtomic(path, previous);
+    if (previousGuidelines !== undefined) {
+      const snapshots = join(dir, ".guidelines", "versions");
+      mkdirSync(snapshots, { recursive: true });
+      writeAtomic(join(snapshots, historyFile + ".json"), JSON.stringify(previousGuidelines));
+    }
+  }
+  if (current !== revision(html)) writeAtomic(component, html);
+  writeAtomic(join(dir,"meta.json"), JSON.stringify(meta,null,2)+"\n");
+  if (meta.folder) addFolder(lib,meta.folder);
+  writeIndex(lib);
+  rmSync(pending);
+}
+
+function saveContent(lib, o) {
+  if (o.mode && !["new","overwrite"].includes(o.mode)) throw usage("--mode new 또는 overwrite를 선택하세요.");
   if (!o.file) throw usage("save에는 --file이 필요합니다.");
   if (!o.name && !o.id) throw usage("save에는 --name이 필요합니다.");
   if (!existsSync(o.file)) throw usage(`파일이 없음: ${o.file}`);
-  if (![".html", ".htm"].includes(extname(o.file).toLowerCase())) throw usage("라이브러리에는 HTML 파일(.html 또는 .htm)을 저장합니다. PNG·스프라이트 시트·JSON은 별도 산출물입니다.");
+  if (![".html", ".htm"].includes(extname(o.file).toLowerCase())) throw usage("프리셋 저장소에는 HTML 파일(.html 또는 .htm)을 저장합니다. PNG·스프라이트 시트·JSON은 별도 산출물입니다.");
   if (o.category && !CATEGORIES.includes(o.category)) throw usage(`분류는 ${CATEGORIES.join(", ")} 중 하나입니다.`);
   if (o.kind && !KINDS.includes(o.kind)) throw usage(`종류는 ${KINDS.join(", ")} 중 하나입니다.`);
   const folder = o.folder != null ? normFolder(o.folder) : null;
@@ -247,9 +302,9 @@ export function save(lib, o) {
   const bytes = readFileSync(o.file);
   let source;
   try { source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes); }
-  catch { throw Object.assign(usage("라이브러리에는 UTF-8 HTML만 저장합니다."), { status: 422 }); }
-  if (source.includes("\0")) throw Object.assign(usage("라이브러리에는 UTF-8 HTML만 저장합니다."), { status: 422 });
-  const html = ensureDocument(source, name);
+  catch { throw Object.assign(usage("프리셋 저장소에는 UTF-8 HTML만 저장합니다."), { status: 422 }); }
+  if (source.includes("\0")) throw Object.assign(usage("프리셋 저장소에는 UTF-8 HTML만 저장합니다."), { status: 422 });
+  let html = ensureDocument(source, name);
   if (category === "button" && !isSingleButton(html)) {
     throw Object.assign(usage("button 분류는 조작 컨트롤 하나만 저장합니다(버튼·링크 하나). 글자·배지·장식 요소는 함께 둘 수 있지만, 버튼을 여러 개 늘어놓은 상태 비교 화면이나 입력칸이 섞인 컴포넌트는 다른 분류로 저장하세요."), { status: 422 });
   }
@@ -261,17 +316,23 @@ export function save(lib, o) {
   mkdirSync(dir, { recursive: true });
 
   let versions = existing?.versions ?? 1;
-  if (existing) {
+  let historyFile = null;
+  const previousHtml = existing ? readFileSync(join(dir, "component.html"), "utf8") : null;
+  if (existing && o.baseHash && revision(previousHtml) !== o.baseHash) {
+    throw Object.assign(usage("편집을 시작한 뒤 파일이 바뀌었습니다."), { status: 409 });
+  }
+  if (existing) html = bindOnSave(dir, previousHtml, html, o.targetMap);
+  if (existing && previousHtml !== html && o.mode !== "overwrite") {
     const hist = join(dir, "history");
     mkdirSync(hist, { recursive: true });
     // 같은 초에 여러 번 저장해도 이전 버전이 덮이지 않게 이름이 겹치면 번호를 붙인다.
     const stem = existing.updatedAt.replace(/[:+]/g, "");
-    let histName = `${stem}.html`, k = 2;
-    while (existsSync(join(hist, histName))) histName = `${stem}-${k++}.html`;
-    copyFileSync(join(dir, "component.html"), join(hist, histName));
+    const numbers = readdirSync(hist).filter(f => f.startsWith(stem + "-") && f.endsWith(".html"))
+      .map(f => Number(f.slice(stem.length + 1, -5))).filter(Number.isFinite);
+    const last = Math.max(existsSync(join(hist, stem + ".html")) ? 1 : 0, ...numbers);
+    historyFile = last ? `${stem}-${last+1}.html` : `${stem}.html`;
     versions += 1;
   }
-  writeFileSync(join(dir, "component.html"), html);
 
   const meta = {
     id,
@@ -293,8 +354,23 @@ export function save(lib, o) {
     background: detectBackground(html),
     bytes: Buffer.byteLength(html),
   };
+  if (!existing || previousHtml !== html) {
+    meta.savedGuidelines = { key: currentGuidelines(dir), htmlHash: revision(html) };
+  } else if (existing.savedGuidelines) meta.savedGuidelines = existing.savedGuidelines;
   if (folder === "") delete meta.folder;   // --folder ""는 폴더 없음으로
-  writeFileSync(join(dir, "meta.json"), JSON.stringify(meta, null, 2) + "\n");
+  if (existing) {
+    const removed = deletedAnchorsOnSave(dir, previousHtml, html, o.targetMap, existing.deletedReviewAnchors);
+    if (removed.length) meta.deletedReviewAnchors = removed;
+    if (previousHtml === html && isDeepStrictEqual(existing, { ...meta, updatedAt: existing.updatedAt })) {
+      return {meta:existing, updated:true, dir};
+    }
+    const baseHash = revision(previousHtml);
+    writeAtomic(join(dir,".save-pending.json"),JSON.stringify({baseHash,html,meta,historyFile,previousGuidelines:existing.savedGuidelines ?? null}));
+    finishPendingSave(lib,dir);
+    return { meta, updated:true, dir };
+  }
+  writeAtomic(join(dir, "component.html"), html);
+  writeAtomic(join(dir, "meta.json"), JSON.stringify(meta, null, 2) + "\n");
   if (meta.folder) addFolder(lib, meta.folder);
   writeIndex(lib);
   return { meta, updated: Boolean(existing), dir };
@@ -417,11 +493,11 @@ function serveLibrary(lib, { port, id, open, watch: watching, lan }) {
       if (first) {
         first = false;
         const u = urls(m.port);
-        console.log(`라이브러리 서버: ${u.lib}`);
+        console.log(`WebD 스튜디오: ${u.lib}`);
         if (u.edit) console.log(`편집기: ${u.edit}`);
         for (const h of m.lanHosts) console.log(`같은 와이파이(폰·태블릿): http://${h}/lib/?t=${token}`);
         if (lan && !m.lanHosts.length) console.log("같은 와이파이 주소를 찾지 못했습니다(사설 IPv4 주소 없음).");
-        console.log(`  목록에서 카드를 누르면 편집기가 열립니다. 저장하면 새 버전이 되고 이전 파일은 history/에 남습니다.${watching ? " 스킬 코드가 바뀌면 서버를 다시 띄웁니다(탭은 새로 고침)." : ""} 닫으려면 Ctrl+C.`);
+        console.log(`  목록에서 카드를 누르면 편집기가 열립니다. 저장할 때 덮어쓰기 또는 새 버전을 선택합니다.${watching ? " 스킬 코드가 바뀌면 서버를 다시 띄웁니다(탭은 새로 고침)." : ""} 닫으려면 Ctrl+C.`);
         if (open) openBrowser(u.edit ?? u.lib);
       } else {
         console.log(`[${new Date().toLocaleTimeString()}] 스킬 코드가 바뀌어 서버를 다시 띄웠습니다(같은 주소). 열린 탭은 새로 고침하세요.`);
@@ -499,14 +575,46 @@ async function runAtlas(lib, o) {
   } finally { await srv.close(); }
 }
 
-function main() {
+export function runCli(args) {
   let cmd, o;
-  try { ({ cmd, o } = parseArgs(process.argv.slice(2))); } catch (e) { console.error(e.message); return 1; }
+  try { ({ cmd, o } = parseArgs(args)); } catch (e) { console.error(e.message); return 1; }
   const lib = libDir(o.lib);
   try {
     switch (cmd) {
+      case "theme": {
+        const [action = "show", id, ...extra] = o._;
+        if (extra.length || (id && action !== "set")) throw usage("theme list | show | set <ID>");
+        let result;
+        if (action === "list") result = [{ id: "system", name: "시스템 설정 따르기" }, ...UI_THEMES];
+        else if (action === "show") result = { theme: readUiTheme(lib) };
+        else if (action === "set") result = { theme: writeUiTheme(lib, id) };
+        else throw usage("theme list | show | set <ID>");
+        console.log(JSON.stringify(result, null, 2));
+        return 0;
+      }
+      case "guidelines": {
+        const [action, id] = o._;
+        const options = { ...o, baseHash: o["base-hash"] };
+        if (action === "set" && o.file) options.text = readFileSync(o.file, "utf8");
+        if (action === "photo") {
+          if (!o.file) throw usage("사진 파일을 --file로 지정하세요.");
+          options.data = readFileSync(o.file).toString("base64");
+          options.label ??= basename(o.file);
+        }
+        console.log(JSON.stringify(reviewAction(lib, id, cmd, action, options), null, 2));
+        return 0;
+      }
+      case "comments":
+      case "versions": {
+        const [action = "list", id] = o._;
+        if (cmd === "comments" && action === "apply" && !o.file) throw usage("--file에 수정된 HTML 경로를 지정하세요.");
+        const options = { ...o, baseHash: o["base-hash"] };
+        if (cmd === "comments" && action === "apply") options.html = readFileSync(o.file, "utf8");
+        console.log(JSON.stringify(reviewAction(lib, id, cmd, action, options), null, 2));
+        return 0;
+      }
       case "save": {
-        const r = save(lib, o);
+        const r = save(lib, { ...o, baseHash: o["base-hash"] });
         console.log(`${r.updated ? "갱신" : "저장"}: ${r.meta.id} (${r.meta.name})`);
         console.log(`  파일: ${join(r.dir, "component.html")}`);
         console.log(`  목록: ${join(lib, "index.html")}`);
@@ -515,7 +623,7 @@ function main() {
       case "list": {
         const list = query(loadEntries(lib), o);
         if (o.json) { console.log(JSON.stringify(list, null, 2)); return 0; }
-        console.log(`라이브러리: ${lib}  (${list.length}개)`);
+        console.log(`프리셋 저장 폴더: ${lib}  (${list.length}개)`);
         for (const e of list) {
           console.log(`${padWide(e.id, 40)}${kindOf(e).padEnd(10)} 저장 ${fmtDate(e.createdAt)}  수정 ${fmtDate(e.updatedAt)}  ${e.name}${folderOf(e) ? `  [${folderOf(e)}]` : ""}${e.tags.length ? `  #${e.tags.join(" #")}` : ""}`);
         }
@@ -582,10 +690,16 @@ function main() {
         return undefined;
       }
       default:
-        console.error("명령: save | list | move <id…> --folder <폴더> | folder … | show <id> | remove <id> | index | path | open | edit <id> | atlas <이름>  (자세한 옵션은 파일 머리 주석)");
+        console.error("명령: save [--mode new|overwrite] | theme list/show/set | guidelines show/set/photo/pin/note/remove/example/restore <id> | comments targets/list/show/add/apply/request/rebind/close <id> | versions list/show/delete/prune <id> | list | move | folder | show | remove | index | path | open | edit | atlas");
         return 1;
     }
-  } catch (e) { console.error(e.message); return e.code ?? 1; }
+  } catch (e) {
+    if (cmd === "guidelines") {
+      console.error(JSON.stringify({ error: e.message, status: e.status ?? (e.code === "ENOENT" ? 404 : 400) }));
+      return 1;
+    }
+    console.error(e.message); return e.code ?? 1;
+  }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = main();
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exitCode = runCli(process.argv.slice(2));
