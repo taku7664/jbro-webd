@@ -441,6 +441,7 @@ ${server ? `<aside class="drawer ui-surface" id="atlas" aria-labelledby="atlas-t
       <button type="button" class="ui-control ibtn" id="atlas-clear" aria-label="구성 비우기" data-tip="구성 비우기&#10;이 시트에서 프리셋을 모두 뺍니다.">${ic("trash")}</button>
     </div>
     <ol class="dr-members" id="atlas-members" aria-label="시트에 들어갈 프리셋"></ol>
+    <div class="atlas-row" id="atlas-history" hidden></div>
     <div class="atlas-out" id="atlas-out" aria-live="polite"></div>
   </div>
   <div class="drawer-foot">
@@ -883,6 +884,15 @@ initTooltips();
     const out = $("atlas-out");
     if (out.childElementCount) out.replaceChildren(el("button", { type:"button", class:"ui-control", onclick: () => $("atlas-preview").click() }, "미리보기 갱신"));
   }
+  function exportHistory(atlas) {
+    const row = $("atlas-history");
+    row.replaceChildren();
+    row.hidden = !atlas?.lastExport;
+    if (row.hidden) return;
+    row.append(el("small", { text: "마지막 내보내기 · " + stamp(atlas.lastExport.at) }),
+      el("button", { type:"button", class:"ibtn ui-icon-button ui-icon-quiet", "aria-label":"내보낸 폴더 열기", "data-tip":atlas.lastExport.dir,
+        onclick: () => atlasCall(atlasUrl(atlas.name) + "/reveal", {}).catch(e => toast(e.message)) }, ic("folder-open")));
+  }
   function atlasCount() {
     invalidatePreview();
     if (!$("atlas-count")) return;
@@ -902,6 +912,7 @@ initTooltips();
     while (!settings && atlases.some(a => a.name.toLowerCase() === next.toLowerCase())) next = base.slice(0, 75) + "-" + suffix++;
     $("atlas-name").value = next;
     settings ||= { maxSize:2048, pot:false, trim:true };
+    exportHistory(settings);
     busy(false);
     $("atlas-max").value = String(settings.maxSize);
     $("atlas-pot").checked = Boolean(settings.pot);
@@ -951,7 +962,7 @@ initTooltips();
     for (const id of ["atlas-save", "atlas-preview", "atlas-export"]) $(id).disabled = on;
     if (on) $("atlas-out").replaceChildren(el("p", { class: "busy", "data-tip": msg }, ic("spinner"), msg.split("\\n")[0]));
   }
-  function showResult(j, wrote, name) {
+  function showResult(j, wrote) {
     const out = $("atlas-out"); out.replaceChildren();
     for (const p of j.previews) {
       const img = el("img", { src: p.url, alt: p.png, width: String(p.size.w), height: String(p.size.h) });
@@ -959,8 +970,7 @@ initTooltips();
       out.append(el("figure", {}, el("div", { class: "sheet ui-checkerboard" }, img), el("figcaption", { text: cap })));
     }
     if (wrote) {
-      out.append(el("p", { class: "files", text: "→ " + j.dir }), el("p", { class: "files", text: j.files.map((f) => f.name).join("  ") }),
-        el("div", { class: "atlas-row" }, el("button", { type: "button", class: "ui-control", "data-tip": "폴더 열기\\n" + j.dir, onclick: () => atlasCall(atlasUrl(name) + "/reveal", {}).catch((e) => toast(e.message)) }, ic("folder-open"), "폴더 열기")));
+      out.append(el("p", { class: "files", text: "→ " + j.dir }), el("p", { class: "files", text: j.files.map((f) => f.name).join("  ") }));
     }
     if (j.warnings && j.warnings.length) out.append(el("ul", { class: "warn" }, ...j.warnings.map((w) => el("li", { text: w }))));
   }
@@ -973,7 +983,7 @@ initTooltips();
     try {
       if (kind === "preview") {
         const result = await atlasCall(atlasUrl(body.name) + "/export", { atlas:body, write:false });
-        if (current()) showResult(result, false, body.name);
+        if (current()) showResult(result, false);
         return;
       }
       let saved;
@@ -988,13 +998,14 @@ initTooltips();
       if (current()) {
         editingAtlas = saved.atlas.name;
         $("atlas-name").value = editingAtlas;
+        exportHistory(saved.atlas);
         saved.warnings.forEach(w => toast(w));
       }
       if (kind === "save") {
         if (current()) $("atlas-out").replaceChildren(el("p", { text: "묶음 “" + saved.atlas.name + "”을 저장했습니다(" + saved.atlas.members.length + "개)." }));
       } else {
         const result = await atlasCall(atlasUrl(saved.atlas.name) + "/export", { write:true, atlas:saved.atlas });
-        if (current()) showResult(result, true, saved.atlas.name);
+        if (current()) { showResult(result, true); exportHistory({ ...saved.atlas, lastExport:result.lastExport }); }
       }
       await loadAtlases();
     } catch (e) { if (current()) $("atlas-out").replaceChildren(el("p", { text:"실패: " + e.message })); }

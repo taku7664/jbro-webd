@@ -241,7 +241,8 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
         const load = (input) => {
           const prev = A.readAtlas(lib, name);
           const { atlas, warnings } = A.normalizeAtlas({ ...(input ?? prev ?? {}), name }, { exists });
-          if (prev?.lastExport && !atlas.lastExport) atlas.lastExport = prev.lastExport;
+          delete atlas.lastExport;
+          if (prev?.lastExport) atlas.lastExport = prev.lastExport;
           return { atlas, warnings, prev };
         };
         if (req.method === "POST" && action === "") {
@@ -254,7 +255,7 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
         if (req.method === "POST" && action === "remove") { A.removeAtlas(lib, name); return json(res, 200, { ok: true }); }
         if (req.method === "POST" && action === "reveal") {
           const { atlas } = load(null);
-          const out = A.atlasOutputDir(atlas, lib);
+          const out = atlas.lastExport?.dir || A.atlasOutputDir(atlas, lib);
           if (!existsSync(out)) return json(res, 404, { error: "아직 내보낸 파일이 없습니다.", dir: out });
           revealFolder(out);
           return json(res, 200, { ok: true, dir: out });
@@ -277,7 +278,8 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
           const out = A.atlasOutputDir(atlas, lib);
           writeExport(out, run.files);
           const lastExport = { at: localIso(), dir: out, files: run.files.map((f) => f.name) };
-          A.writeAtlas(lib, { ...atlas, lastExport });
+          const latest = A.readAtlas(lib, atlas.name);
+          if (latest || !prev) A.writeAtlas(lib, { ...(latest ?? atlas), lastExport });
           return json(res, 200, { preview: false, dir: out, previews, warnings, files: run.files.map(fileInfo), lastExport });
         }
         return send(res, 404, "없음");
