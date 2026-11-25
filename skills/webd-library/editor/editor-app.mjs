@@ -34,6 +34,7 @@ const ID = decodeURIComponent(location.pathname.split("/").filter(Boolean)[1] ||
 const HIDDEN_ATTR = "data-webd-hidden";
 const STATE_PSEUDO = /:(hover|focus|focus-visible|focus-within|active|visited|target)\b/g;
 
+let guideDirty = false;
 const S = {
   meta: null, source: "", hash: "", saved: [], styles: [], undo: [], redo: [], log: [],
   // pick: 켜져 있으면 미리보기에서 왼쪽 클릭 = 요소 선택(기본). 끄면 컴포넌트를 직접 조작한다.
@@ -138,6 +139,7 @@ function savedTargetMap(html) {
 }
 
 async function save(force = false) {
+  if (guideDirty && !await guides.saveDraft()) { flash("지침 탭에서 저장 상태를 확인하세요."); return; }
   if (S.editing) commitEditing();
   if (!isDirty() && !force) return;
   const mode = await review.chooseSaveMode();
@@ -201,9 +203,9 @@ function listen() {
 const isDirty = () => S.styles.length !== S.saved.length || S.styles.some((t, i) => t !== S.saved[i]) || bodyChanged();
 function setState(text) { $("state").textContent = text; }
 function updateState(text) {
-  const dirty = isDirty();
+  const dirty = isDirty() || guideDirty;
   $("state").classList.toggle("dirty", dirty);
-  setState(text || (dirty ? `저장 안 한 변경${S.log.length ? ` ${S.log.length}개` : ""}` : "저장됨"));
+  setState(guideDirty ? (isDirty() ? "화면 · 지침 저장 안 됨" : "지침 저장 안 됨") : text || (dirty ? `저장 안 한 변경${S.log.length ? ` ${S.log.length}개` : ""}` : "저장됨"));
   $("save").disabled = !dirty || !S.editable;
   $("undo").disabled = !S.undo.length; $("redo").disabled = !S.redo.length;
   $("ver").textContent = S.meta ? `버전 ${S.meta.updatedAt.slice(0, 19).replace("T", " ")}` : "";
@@ -1495,12 +1497,13 @@ function showTab(which, guideVersion = null) {
   currentTab = which;
   needDraw = true;
   review.show(which);
-  if (which === "guidelines") guides.open(guideVersion);
+  const loaded = which === "guidelines" && guides.open(guideVersion);
   document.body.classList.toggle("mode-export", which === "export");
   if (which === "css") renderBlocks();
   if (which === "export") exp?.show(); else exp?.hide();
   const hash = which === "export" ? "#export" : "";
   if (location.hash !== hash) history.replaceState(null, "", location.pathname + location.search + hash);
+  return loaded;
 }
 const tablist = $("tab-rules").parentElement;
 const panelTabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
@@ -1539,7 +1542,8 @@ const adapter = createHtmlReview({
   select, document: () => doc,
 }, ui);
 const openGuidelines = version => showTab("guidelines", version);
-const guides = createGuidelinesPanel({ pane: $("pane-guidelines"), ui, adapter, go: openGuidelines,
+const guides = createGuidelinesPanel({ pane: $("pane-guidelines"), ui, adapter, go: openGuidelines, draftKey: "webd:guide:" + ID,
+  onDirty(value) { guideDirty = value; updateState(); },
   assetUrl: file => "/lib/" + encodeURIComponent(ID) + "/" + file });
 const review = createReviewPanel({ openGuidelines, comments: $("pane-comments"), versions: $("pane-versions"),
   adapter, ui, versionsChanged: refreshLibInfo, redraw: () => { needDraw = true; }, message: flash });
@@ -1679,7 +1683,7 @@ const inLibrary = () => !$("back").hidden;
 const openThemePicker = createThemePicker({ server: true });
 const EDITOR_MENUS = [
   { label: "파일", items: () => [
-    { label: "저장", icon: "save", key: "Ctrl+S", disabled: !isDirty() || !S.editable, run: () => save() },
+    { label: "저장", icon: "save", key: "Ctrl+S", disabled: !(isDirty() || guideDirty) || !S.editable, run: () => save() },
     { label: "복제해서 새 프리셋으로", icon: "plus", disabled: !inLibrary(), tip: "복제해서 새 프리셋으로\n지금 화면 내용(저장 안 한 변경 포함)으로 새 프리셋을 만들어 새 탭에서 엽니다. 폴더·종류·태그·내보내기 설정을 따라갑니다.", run: duplicatePreset },
     { label: "이전 버전", icon: "undo", disabled: !LIB.history.length, sub: () => LIB.history.map((v) => ({ label: v.at, tip: `${v.at} 버전으로 되돌리기\n새 버전으로 다시 저장합니다.`, run: () => restoreVersion(v) })) },
     { label: "폴더로 옮기기", icon: "folder-move", disabled: !inLibrary(), sub: () => [{ label: "폴더 없음", icon: "inbox", checked: !S.meta?.folder, run: () => moveToFolder("") }, ...LIB.folders.map((f) => ({ label: "　".repeat(f.split("/").length - 1) + f.split("/").pop(), checked: S.meta?.folder === f, tip: f, run: () => moveToFolder(f) }))] },

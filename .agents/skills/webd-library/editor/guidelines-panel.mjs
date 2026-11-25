@@ -1,8 +1,20 @@
-export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go }) {
+export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go, draftKey, onDirty }) {
   const { node, button, field, select, icon, modal } = ui;
   const call = (action, data) => adapter.call("guidelines", action, data);
   let revision, currentText = "", version, snapshot, generation = 0, busy = false;
   let draft = null;
+  if (draftKey) {
+    try { const cached = JSON.parse(sessionStorage.getItem(draftKey)); if (typeof cached?.text === "string" && typeof cached.prior === "string" && cached.base !== undefined) draft = cached; } catch {}
+  }
+  onDirty?.(!!draft);
+  function syncDraft() {
+    if (revision !== undefined && !version) draft = dirty() ? { text:editor.value, base:revision, prior:currentText } : null;
+    if (draftKey) try {
+      if (draft) sessionStorage.setItem(draftKey, JSON.stringify(draft));
+      else sessionStorage.removeItem(draftKey);
+    } catch {}
+    onDirty?.(!!draft);
+  }
 
   const head = node("header", "", "guide-head");
   const title = node("h2", "프리셋 지침");
@@ -18,7 +30,7 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go }) {
   const save = button("지침 저장", () => mutate("set", {text: editor.value}), true);
   const reload = button("다시 읽기", async () => {
     if (dirty() && !await confirm("지침 다시 읽기", "저장하지 않은 지침 편집을 버리고 최신 지침을 읽을까요?", "다시 읽기")) return;
-    draft = null; revision = undefined; await open();
+    draft = null; revision = undefined; syncDraft(); await open();
   });
   const toolbar = node("div", "", "guide-toolbar");
   toolbar.append(reload, save);
@@ -30,11 +42,23 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go }) {
   const list = node("div", "", "guide-list");
   references.append(refHead, list);
   pane.replaceChildren(head, content, references);
-  editor.oninput = update;
+  editor.onkeydown = event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault(); event.stopPropagation(); if (!save.disabled) save.click();
+    }
+  };
+  editor.oninput = () => {
+    if (["", "저장했습니다.", "저장 안 됨"].includes(status.textContent)) {
+      const next = dirty() ? "저장 안 됨" : "";
+      if (status.textContent !== next) status.textContent = next;
+    }
+    update();
+  };
 
   const normalized = text => text.replace(/\r\n?/g, "\n");
   function dirty() { return revision !== undefined && !version && editor.value !== normalized(currentText); }
   function update() {
+    syncDraft();
     save.disabled = busy || !dirty();
     add.disabled = busy || revision === undefined;
   }
@@ -62,7 +86,7 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go }) {
     currentText = result.guidelines.text;
     if (!keep) editor.value = currentText;
     renderReferences(result.guidelines.references, false);
-    status.textContent = "저장했습니다.";
+    status.textContent = dirty() ? "저장 안 됨" : "저장했습니다.";
   }
   function renderReferences(items, readonly) {
     list.replaceChildren();
@@ -176,5 +200,9 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go }) {
         content.replaceChildren(button("다시 읽기", () => open(which)));
       } }
   }
-  return { open };
+  return { open, async saveDraft() {
+    if (version || revision === undefined) await go();
+    if (dirty()) await mutate("set", { text:editor.value });
+    return !draft;
+  } };
 }
