@@ -10,6 +10,7 @@
 // (라이브러리에는 사용자가 직접 저장한 파일만 들어간다는 위 전제와 같다).
 
 import { readFileSync } from "node:fs";
+import { safeName } from "./export/spec.mjs";
 import { iconSvg } from "../editor/icons.mjs";
 import { KINDS, KIND_LABEL, folderOf, kindOf, ro } from "./folders.mjs";
 
@@ -461,6 +462,7 @@ initTooltips();
   const ic = (n) => { const s = document.createElement("span"); s.className = "ic"; s.setAttribute("aria-hidden", "true"); s.innerHTML = IC[n] || ""; return s; };
   const DATA = JSON.parse(document.getElementById("data").textContent);
   const LABEL = ${JSON.stringify(KIND_LABEL)};
+  const atlasFileName = ${safeName.toString()};
   const josaRo = ${ro.toString()};
   const TREE = ${embed(tree ?? { folders: [] })};
   const SUGGEST = ${embed(suggestions ?? [])};
@@ -875,6 +877,7 @@ initTooltips();
 
   // ---------- 묶음 시트(오른쪽 서랍, 라이브러리 서버에서만) ----------
   const picked = [];   // 시트에 들어갈 순서
+  let editingAtlas = null;
   function atlasCount() {
     if (!$("atlas-count")) return;
     $("atlas-count").textContent = picked.length + "개";
@@ -886,7 +889,11 @@ initTooltips();
   function openDrawer(ids, name, settings) {
     if (!$("atlas")) return;
     picked.splice(0, picked.length, ...ids.filter((id) => DATA.some((d) => d.id === id)));
-    $("atlas-name").value = name || "묶음";
+    editingAtlas = settings?.name ?? null;
+    const base = atlasFileName(name || "묶음");
+    let next = base, suffix = 2;
+    while (!settings && atlases.some(a => a.name.toLowerCase() === next.toLowerCase())) next = base.slice(0, 75) + "-" + suffix++;
+    $("atlas-name").value = next;
     if (settings) { $("atlas-max").value = String(settings.maxSize); $("atlas-pot").checked = Boolean(settings.pot); $("atlas-trim").checked = settings.trim !== false; }
     $("atlas-out").replaceChildren();
     $("atlas").hidden = false; document.body.classList.add("drawer-open");
@@ -912,7 +919,7 @@ initTooltips();
   async function atlasCall(path, body) {
     const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({ error: r.statusText }));
-    if (!r.ok) throw new Error(j.error || ("실패 (" + r.status + ")"));
+    if (!r.ok) throw Object.assign(new Error(j.error || ("실패 (" + r.status + ")")), { status:r.status });
     return j;
   }
   const atlasUrl = (name) => "/atlas/" + encodeURIComponent(name);
@@ -944,7 +951,15 @@ initTooltips();
     busy(true, kind === "save" ? "저장 중" : "렌더 중\\n컴포넌트 " + picked.length + "개 · 상태·프레임이 많으면 수십 초 걸립니다.");
     try {
       if (kind === "preview") { showResult(await atlasCall(atlasUrl(body.name) + "/export", { atlas: body, write: false }), false, body.name); return; }
-      const saved = await atlasCall(atlasUrl(body.name), { atlas: body });
+      let saved;
+      try {
+        saved = await atlasCall(atlasUrl(body.name), { atlas:body, createOnly:editingAtlas !== body.name });
+      } catch (e) {
+        if (e.status !== 409) throw e;
+        if (!confirm(e.message + " 덮어쓸까요?")) { $("atlas-out").replaceChildren(); return; }
+        saved = await atlasCall(atlasUrl(body.name), { atlas:body });
+      }
+      editingAtlas = saved.atlas.name;
       $("atlas-name").value = saved.atlas.name;
       saved.warnings.forEach((w) => toast(w));
       if (kind === "save") $("atlas-out").replaceChildren(el("p", { text: "묶음 “" + saved.atlas.name + "”을 저장했습니다(" + saved.atlas.members.length + "개)." }));

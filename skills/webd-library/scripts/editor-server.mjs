@@ -246,7 +246,8 @@ function startServer({ lib, only, port, token = randomBytes(16).toString("hex"),
         };
         if (req.method === "POST" && action === "") {
           const body = await readJson(req);
-          const { atlas, warnings } = load(body?.atlas ?? {});
+          const { atlas, warnings, prev } = load(body?.atlas ?? {});
+          if (body?.createOnly && prev) return json(res, 409, { error: "이미 “" + atlas.name + "” 묶음이 있습니다." });
           A.writeAtlas(lib, atlas);
           return json(res, 200, { atlas: withDir(atlas), warnings });
         }

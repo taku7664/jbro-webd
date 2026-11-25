@@ -7,10 +7,10 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 export const SLICE_MODES = ["none", "nine", "three-h", "three-v"];
 export const SCALES = [1, 2, 3, 4];
 export const FPS = [8, 12, 24, 30, 60];
-const NAME_BAD = /[\\/:*?"<>|\u0000-\u001f]+/g;
 
 /** 파일 이름으로 쓸 수 있게 다듬는다. 한글은 남긴다. */
 export function safeName(s) {
+  const NAME_BAD = /[\\/:*?"<>|\u0000-\u001f]+/g;
   const out = String(s ?? "").normalize("NFC").replace(NAME_BAD, "-").replace(/\s+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, 80);
   return out || "sprite";
 }
