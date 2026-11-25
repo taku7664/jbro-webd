@@ -212,7 +212,7 @@ test("CLI: save → list → show → remove, 종료 코드", () => {
   assert.equal(run("bogus").status, 1);
 });
 
-// ---------- 원래 배경 / 중립 배경 ----------
+// ---------- 원본 배경 / 중립 배경 ----------
 
 test("detectBackground: body 배경, 토큰 풀기, @media 무시, 인라인 우선, 없으면 null", () => {
   const doc = (css, body = "<body>") => `<!doctype html><html><head><style>${css}</style></head>${body}<p>x</p></body></html>`;

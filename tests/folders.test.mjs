@@ -147,7 +147,7 @@ test("명령줄: move·folder add·rename·remove·suggest", () => {
   r = run("folder", "remove", "등대/칩"); assert.equal(r.status, 0);
   assert.equal(meta(lib, a.id).folder, "등대");
   r = run("move", a.id); assert.equal(r.status, 1, "--folder 없으면 사용 오류");
-  assert.match(readFileSync(join(lib, "index.html"), "utf8"), /<h1 class="ui-title">WebD 스튜디오<\/h1>/);
+  assert.match(readFileSync(join(lib, "index.html"), "utf8"), /<h1 class="ui-title studio-title"><button[^>]*id="studio-home"[^>]*><svg class="studio-mark"[^>]*>[\s\S]*?<\/svg>\s*<\/button>\s*WebD 스튜디오<\/h1>/);
 });
 
 function req(port, method, path, { body, headers = {} } = {}) {
@@ -229,7 +229,7 @@ test("서버: 폴더 경로는 토큰이 있어야 하고, 바꾸면 트리를 �
     r = await req(srv.port, "POST", "/folders/add", { headers: T, body: { path: ".숨김" } });
     assert.equal(r.status, 400);
     const page = await req(srv.port, "GET", "/lib/?t=" + "b".repeat(32));
-    assert.match(page.text, /<h1 class="ui-title">WebD 스튜디오<\/h1>/);
+    assert.match(page.text, /<h1 class="ui-title studio-title"><button[^>]*id="studio-home"[^>]*><svg class="studio-mark"[^>]*>[\s\S]*?<\/svg>\s*<\/button>\s*WebD 스튜디오<\/h1>/);
     assert.match(page.text, /id="tree"/);
   } finally { await srv.close(); }
 });

@@ -16,13 +16,16 @@ import { KINDS, KIND_LABEL, folderOf, kindOf, ro } from "./folders.mjs";
 
 const THEME_PICKER_JS = readFileSync(new URL("../editor/ui-themes.mjs", import.meta.url), "utf8").replace(/^export /gm, "");
 const THEME_PICKER_CSS = readFileSync(new URL("../editor/ui-themes.css", import.meta.url), "utf8");
+const STUDIO_MARK = readFileSync(new URL("../editor/jbro-monogram.svg", import.meta.url), "utf8");
 const UI_THEME = readFileSync(new URL("../editor/theme.css", import.meta.url), "utf8");
 // 편집기와 같은 툴팁: 설명은 화면에 늘어놓지 않고 data-tip 툴팁으로만(목록 페이지는 file://로도 열리므로 코드를 그대로 넣는다)
+const SCROLLBAR_JS = readFileSync(new URL("../editor/scrollbar.mjs", import.meta.url), "utf8").replace(/^export /gm, "");
 const TOOLTIP_JS = readFileSync(new URL("../editor/tooltip.mjs", import.meta.url), "utf8").replace(/^export /gm, "");
 // 편집기와 같은 메뉴 바(파일·편집·보기·내보내기·도움말)
-const MENUBAR_JS = readFileSync(new URL("../editor/menubar.mjs", import.meta.url), "utf8").replace(/^export /gm, "");
+const STUDIO_UI_JS = readFileSync(new URL("../editor/studio-ui.mjs", import.meta.url), "utf8").replace(/^export /gm, "");
+const MENUBAR_JS = readFileSync(new URL("../editor/menubar.mjs", import.meta.url), "utf8").replace(/^import .* from "\.\/studio-ui\.mjs";\r?\n/m, "").replace(/^export /gm, "");
 const MENUBAR_CSS = readFileSync(new URL("../editor/menubar.css", import.meta.url), "utf8");
-const ICON_LIST = ["search", "folder", "tag", "calendar", "sort", "reset", "bg-original", "bg-neutral", "layers", "save", "eye", "download",
+const ICON_LIST = ["more", "theme", "search", "folder", "tag", "calendar", "sort", "reset", "bg-original", "bg-neutral", "layers", "save", "eye", "download",
   "clear", "pot", "trim", "edit", "code", "hash", "external", "terminal", "info", "warn", "folder-open", "spinner", "check",
   "folder-plus", "folder-move", "trash", "inbox", "library", "select", "wand", "chevron-right", "chevron-down", "rules", "plus"];
 const ic = (n) => `<span class="ic" aria-hidden="true">${iconSvg(n)}</span>`;
@@ -78,35 +81,41 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   a { color: inherit; text-underline-offset: 3px; }
 
   .page { max-width: 1440px; margin: 0 auto; padding: 24px 24px 64px; }
-  .workspace-head { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 20px; align-items: start;
+  .workspace-head { display: grid; grid-template-columns: minmax(248px, max-content) minmax(0, 1fr); gap: 20px; align-items: start;
                     padding-bottom: 20px; border-bottom: 1px solid var(--line); }
   header.top { display: flex; align-items: center; gap: 8px; min-height: 40px; }
   h1 { font-size: 26px; font-weight: 700; }
+  .studio-title { display:inline-flex; align-items:center; flex:none; gap:10px; white-space:nowrap; }
+  #studio-home { inline-size:32px; block-size:32px; padding:2px; flex:none; }
+  .studio-mark { width:28px; height:28px; flex:none; fill:var(--accent);
+    --mark-back:light-dark(color-mix(in srgb,var(--accent) 66%,#101b30),color-mix(in srgb,var(--accent) 77%,#141820)); }
+  .studio-mark :is(.b-ribbon,.j-side) { fill:var(--mark-back); }
+  .studio-mark .b-return { fill:light-dark(color-mix(in srgb,var(--accent) 39%,#101b30),color-mix(in srgb,var(--accent) 54%,#141820)); }
+  .studio-mark .j-crown { fill:color-mix(in srgb,var(--accent) 66%,white); }
   .where { font-size: 12px; }
   .where code { font-family: var(--mono); font-size: 12px; }
 
-  .bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: start; }
+  .bar { position:relative; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: stretch; }
   .bar label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
   .bar input, .bar select { font: inherit; font-size: 14px; padding: 7px 9px; min-height: 40px; min-width: 0; width: 100%; }
   .bar .q { position: relative; }
   .q > .ic { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
-  .q input { padding-left: 38px; cursor: text; }
-  .bar .tool { display: inline-flex; justify-content: center; align-items: center; gap: 6px; padding: 0 12px; min-height: 40px; font: inherit; font-size: 14px; }
-  .bar .tool[aria-expanded="true"] { border-color: var(--accent); }
+  .q input { padding-left:38px; padding-right:44px; cursor:text; }
+  .q .ui-search-clear { position:absolute; right:2px; top:50%; transform:translateY(-50%); }
   #sort { field-sizing: content; width: auto; justify-self: end; }
   .bar #folder-toggle { display: none; min-width: 0; }
-  .filter-fields { grid-column: 1 / -1; display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px; }
+  .filter-fields { position:absolute; z-index:12; display:none; grid-template-columns:minmax(0,1fr); width:min(260px,100%); box-sizing:border-box; gap:8px; padding:12px; background:var(--panel); box-shadow:0 6px 20px #0002; max-height:60dvh; overflow:auto; }
   .page.filters-open .filter-fields { display: grid; }
   .period { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .period label { flex: 1 1 130px; }
   .period[hidden] { display: none; }
   .period span { color: var(--muted); }
-  .status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
-  .status h2 { margin: 0; font-size: 20px; color: var(--text); overflow-wrap: anywhere; }
+  .status { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
+  .status h2 { min-width:0; margin:0; font-size:20px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .status > :is(#count,.sel-chip) { flex:none; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .applied { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
   .applied:empty { display: none; }
-  .applied button { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere;
-                    min-height: 30px; padding: 3px 9px; border-radius: 16px; font: inherit; font-size: 12px; }
+  .applied button { max-width:100%; overflow-wrap:anywhere; }
   .status .right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
   .bgswitch { display: inline-flex; align-items: center; gap: 0; margin: 0; padding: 0; border: 0; }
   .bgswitch legend { float: left; margin-right: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -123,7 +132,6 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .origbg code { font-family: var(--mono); color: var(--text); overflow-wrap: anywhere; }
   body.neutral .frame { background: ${NEUTRAL_BG.light}; }
   @media (prefers-color-scheme: dark) { body.neutral .frame { background: ${NEUTRAL_BG.dark}; } }
-  .status button { font: inherit; font-size: 13px; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 
   .group { margin-top: 28px; }
   .group h3 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-size: 15px; font-weight: 600; }
@@ -145,13 +153,8 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .facts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
   .facts time { font-family: var(--mono); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 0; padding: 0; list-style: none; }
-  .chips button { font: inherit; font-size: 12px; border: 1px solid var(--line); background: transparent; color: var(--text);
-                  border-radius: 3px; padding: 1px 7px; cursor: pointer; }
   .chips button[data-kind="category"] { border-color: var(--accent); color: var(--accent); }
-  .chips button:hover { background: var(--bg); }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .actions a, .actions button { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; text-decoration: none; }
-  .actions .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .frame-link { display: block; color: inherit; cursor: pointer; }
   @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     .frame iframe { scale: 1; transition: scale 200ms ease-out, translate 200ms ease-out; }
@@ -166,14 +169,13 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .actions .quiet { margin-left: auto; align-self: center; padding: 6px 2px; font-weight: 400; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
   .serve-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 12px; padding: 10px 14px; font-size: 13px; }
   .serve-note code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
-  .serve-note button { font: inherit; font-size: 12px; font-weight: 600; padding: 4px 10px; }
   .empty { display: grid; justify-items: center; align-content: center; min-height: clamp(220px, 38vh, 360px); padding: 28px 16px;
            border-top: 1px solid var(--line); text-align: center; color: var(--muted); }
   .empty > .ic { color: var(--accent); margin-bottom: 14px; }
   .empty > .ic svg { width: 30px; height: 30px; }
   .empty strong { color: var(--text); font-size: 18px; }
   .empty p { margin: 5px 0 0; font-size: 14px; text-wrap: balance; }
-  .empty button { margin-top: 12px; padding: 7px 14px; font: inherit; font-size: 14px; }
+  .empty button { margin-top:12px; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg);
            padding: 8px 14px; border-radius: 3px; font-size: 13px; opacity: 0; transition: opacity .2s ease-out; pointer-events: none; }
   .toast.on { opacity: 1; }
@@ -187,13 +189,9 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .atlas-row label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
   .atlas-row label.chk { display: flex; align-items: center; gap: 6px; padding-bottom: 6px; }
   .atlas-row .count { padding-bottom: 7px; font-size: 13px; color: var(--muted); }
-  .atlas-row button { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; }
-  .atlas-row button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .atlas-row button:disabled { opacity: .5; cursor: progress; }
   .atlas-saved { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
   .atlas-saved:empty { display: none; }
-  .atlas-saved button { font: inherit; font-size: 12px; border: 1px solid var(--line); background: transparent; color: var(--text); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
-  .atlas-saved button[aria-current="true"] { border-color: var(--accent); color: var(--accent); }
   .atlas-out { display: grid; gap: 8px; font-size: 13px; }
   .atlas-out:empty { display: none; }
   .atlas-out figure { margin: 0; display: grid; gap: 4px; }
@@ -201,8 +199,8 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .atlas-out img { display: block; image-rendering: pixelated; }
   .atlas-out figcaption, .atlas-out .files { margin: 0; color: var(--muted); font-size: 12px; font-family: var(--mono); overflow-wrap: anywhere; }
   .atlas-out ul.warn { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
-  .pick { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; cursor: pointer; }
-  .pick input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+
+
 
   /* 아이콘·툴팁 규칙: 설명은 data-tip 툴팁으로만, 화면에는 아이콘 + 짧은 이름 */
   .where { display: flex; align-items: center; gap: 8px; }
@@ -212,24 +210,10 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .bar .lb .ic svg, .bar .lb .ic { width: 14px; height: 14px; }
   .bar label[data-tip] { cursor: help; }
   .serve-note .warn-chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); cursor: help; }
-  .serve-note button, .atlas-row button, .actions a, .actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
   .bgswitch span { display: inline-flex; align-items: center; gap: 5px; }
   .bgswitch .ic svg { width: 14px; height: 14px; }
-  .ibtn { width: 34px; min-height: 32px; padding: 0 !important; display: inline-grid !important; place-items: center; }
-  .status .ibtn { color: var(--muted); }
-  .status .ibtn:hover { color: var(--text); }
   .actions { gap: 6px; padding-top: 10px !important; border-top: 1px solid var(--line); }
   .actions .spacer { flex: 1; }
-  .actions .ibtn { color: var(--muted); }
-  .actions .ibtn:hover { color: var(--text); }
-  .pick input, .atlas-row label.chk input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .pick, .atlas-row label.chk { position: relative; }
-  .pick > span, .atlas-row label.chk > span { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px 4px 8px; border: 1px solid var(--line); border-radius: 5px;
-    background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-  .pick input:checked + span, .atlas-row label.chk input:checked + span { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
-  .pick input:checked + span .ic, .atlas-row label.chk input:checked + span .ic { color: var(--accent); }
-  .pick input:focus-visible + span, .atlas-row label.chk input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .atlas-row label.chk { padding-bottom: 0 !important; }
   .atlas h2 { display: inline-flex; align-items: center; gap: 8px; justify-self: start; cursor: help; }
   .atlas h2 .ic { color: var(--accent); }
   .atlas-row .lb { display: inline-flex; }
@@ -244,9 +228,7 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   header.top { align-items: center; }
   .sel-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--accent); border-radius: 999px;
               background: color-mix(in srgb, var(--accent) 12%, var(--panel)); color: var(--text); font-size: 12.5px; font-weight: 600; }
-  .sel-chip[hidden] { display: none; }
-  .sel-chip .ibtn { width: 24px; min-height: 24px; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 50%; }
-  .sel-chip .ibtn .ic svg { width: 13px; height: 13px; }
+  .sel-chip[hidden] { display:inline-flex; visibility:hidden; }
   .status { justify-content: flex-start; }
   .item.in-sheet { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
   .item.in-sheet.is-selected { box-shadow: 0 0 0 2px var(--accent); }
@@ -261,48 +243,27 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .dr-field { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
   .dr-field input, .dr-field select { min-height: 32px; padding: 4px 8px; font: inherit; font-size: 13px; font-weight: 400; color: var(--text); }
   .dr-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
-  .dr-row .chk { position: relative; }
-  .dr-row .chk input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-  .dr-row .chk > span { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px 4px 8px; border: 1px solid var(--line); border-radius: 5px;
-    background: var(--panel); color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
-  .dr-row .chk input:checked + span { color: var(--text); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); }
-  .dr-row .chk input:checked + span .ic { color: var(--accent); }
-  .dr-row .chk input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
   .dr-members-head { display: flex; align-items: center; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
   .dr-members-head .count { margin-right: auto; font-size: 13px; font-weight: 700; color: var(--text); }
-  .dr-members-head button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 10px; min-height: 30px; }
   .dr-members { margin: 0; padding: 0 0 0 22px; display: grid; gap: 2px; font-size: 13px; }
   .dr-members li { padding: 1px 0; }
   .dr-members li > * { vertical-align: middle; }
   .dr-members li { display: list-item; }
   .dr-members .nm { display: inline-block; max-width: calc(100% - 34px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dr-members .ibtn { width: 26px; min-height: 26px; margin-left: 4px; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 4px; }
-  .dr-members .ibtn:hover { color: var(--text); background: var(--bg); }
-  .dr-members .ibtn .ic svg { width: 13px; height: 13px; }
+  .dr-members .ibtn { margin-left:4px; }
   .drawer-foot { display: flex; gap: 8px; padding: 12px 16px 14px; border-top: 1px solid var(--line); }
-  .drawer-foot button { display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; min-height: 34px; }
-  .drawer-foot button.primary { margin-left: auto; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .drawer-foot button:disabled { opacity: .5; cursor: progress; }
-  .help { max-width: 420px; padding: 18px 20px; color: var(--text); }
-  .help::backdrop { background: rgba(0,0,0,.35); }
-  .help h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 16px; }
-  .help dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; margin: 0 0 16px; font-size: 13px; }
-  .help dt { margin: 0; } .help dd { margin: 0; color: var(--muted); }
-  .help kbd { font: 11.5px var(--mono); padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); }
-  .help form { text-align: right; } .help button { font: inherit; font-size: 13px; padding: 6px 14px; }
+  .drawer-foot .ui-primary { margin-left:auto; }
   @media (max-width: 1100px) { body.drawer-open .page { margin-right: 0; } }
 
   /* 가상 폴더: 왼쪽 트리, 오른쪽 카드 */
   .shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 18px; }
   .shell .group:first-child { margin-top: 0; }
   .tree { position: sticky; top: 48px; max-height: calc(100vh - 64px); overflow: auto; padding: 10px 8px 12px; display: grid; gap: 8px; }
-  .tree-head { display: flex; align-items: center; gap: 6px; padding: 2px 4px 8px; border-bottom: 1px solid var(--line); }
+  .tree-head { --ui-icon-size:18px; display: flex; align-items: center; gap: 6px; padding: 2px 4px 8px; border-bottom: 1px solid var(--line); }
   .tree-head h2 { display: inline-flex; align-items: center; gap: 7px; margin: 0 auto 0 0; font-size: 14px; font-weight: 700; }
   .tree-head h2 .ic { color: var(--accent); }
+  .tree-head h2 .ic svg { width:var(--ui-icon-size); height:var(--ui-icon-size); }
   .tree-tools { display: inline-flex; gap: 2px; }
-  .tree-tools .ibtn { width: 28px; min-height: 28px; border-color: transparent; background: transparent; color: var(--muted); }
-  .tree-tools .ibtn:hover:not(:disabled) { border-color: var(--line); color: var(--text); background: var(--bg); }
-  .tree-tools .ibtn:disabled { opacity: .35; cursor: default; }
   .tree-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
   .tree-node { display: flex; align-items: center; padding-left: calc(var(--d, 0) * 12px); border-radius: 5px; }
   .tree-node .tw { flex: 0 0 18px; height: 30px; display: inline-grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
@@ -312,48 +273,38 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   .tree-btn .tn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tree-btn .tc { font: 11.5px/1 var(--mono); color: var(--muted); }
   .tree-node:hover .tree-btn { background: var(--bg); }
-  .tree-node.is-on .tree-btn { background: var(--accent); color: var(--on-accent); font-weight: 700; }
   .tree-node.is-on .tree-btn .ic, .tree-node.is-on .tree-btn .tc { color: var(--on-accent); }
   .tree-node.drop .tree-btn { outline: 2px dashed var(--accent); outline-offset: -2px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
   body.dragging .tree-node:not(:first-child) .tree-btn { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
   .tree-edit { display: flex; align-items: center; gap: 6px; padding: 0 4px; color: var(--accent); }
-  .tree-edit input { flex: 1; min-width: 0; min-height: 30px; padding: 4px 8px; font: inherit; font-size: 13px; border-color: var(--accent); }
-  .suggest { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin: 4px 4px 0; padding: 5px 10px; font: inherit; font-size: 12.5px; font-weight: 600; border-style: dashed; }
+  .tree-edit input { flex: 1; min-width: 0; min-height: 30px; padding: 4px 8px; font: inherit; font-size: 13px; }
+  .suggest { justify-self:start; margin:4px 4px 0; }
   .suggest .ic { color: var(--accent); }
   .item { position: relative; }
-  .quick-edit { position: absolute; top: 8px; left: 8px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 12px 4px 10px;
-                border-radius: 6px; font-size: 13px; font-weight: 700; text-decoration: none; box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  .quick-edit { position:absolute; top:8px; left:8px; z-index:2; box-shadow:0 2px 8px rgba(0,0,0,.25);
                 opacity: 0; transform: translateY(-2px); transition: opacity .12s ease-out, transform .12s ease-out; }
   .item:hover .quick-edit, .item:focus-within .quick-edit, .quick-edit:focus-visible { opacity: 1; transform: none; }
   @media (hover: none) { .quick-edit { opacity: 1; transform: none; } }
-  .item .sel { position: absolute; top: 8px; right: 8px; z-index: 2; display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 6px;
-               background: color-mix(in srgb, var(--panel) 88%, transparent); color: var(--muted); cursor: pointer; opacity: 0; transition: opacity .12s ease-out; }
+  .item .sel { position:absolute; top:8px; right:8px; z-index:2; opacity:0; transition: opacity .12s ease-out; }
   .item:hover .sel, .item .sel:focus-visible, .item.is-selected .sel, body.has-selection .item .sel { opacity: 1; }
-  .item .sel[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .item .sel[aria-pressed="true"] { opacity:1; }
   .item.is-selected { box-shadow: 0 0 0 2px var(--accent); }
   .item[draggable="true"] { cursor: grab; }
   .facts .fold { display: inline-flex; align-items: center; gap: 4px; }
   .facts .fold .ic svg { width: 13px; height: 13px; }
-  .move-menu { position: fixed; z-index: 60; min-width: 200px; max-width: 300px; max-height: 60vh; overflow: auto; padding: 4px; display: grid; gap: 1px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
-  .move-menu .mm-head { margin: 4px 8px 6px; font-size: 11.5px; font-weight: 700; color: var(--muted); }
-  .move-menu button { display: flex; align-items: center; gap: 7px; padding: 6px 10px 6px calc(10px + var(--d, 0) * 12px); border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-  .move-menu button .ic { color: var(--muted); }
-  .move-menu button:hover, .move-menu button:focus-visible { background: var(--accent); color: var(--on-accent); outline: none; }
-  .move-menu button:hover .ic, .move-menu button:focus-visible .ic { color: var(--on-accent); }
+  .move-menu { min-width:min(200px,calc(100vw - 8px)); max-height:min(60vh,calc(100dvh - 8px)); }
+  .move-menu .mm-head { margin:4px 8px 6px; font-size:11.5px; font-weight:700; color:var(--muted); }
+  .move-menu .mb-item { padding-inline-start:calc(8px + var(--d,0) * 12px); }
 
   .item .desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .item .actions { align-items: center; justify-content: space-between; }
-  .actions .card-more { font-size: 21px; line-height: 1; }
   .preset-detail { width: min(420px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
-    padding: 20px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
-  .preset-detail::backdrop { background: rgb(12 16 22 / .45); }
+    padding:20px; }
   .preset-detail header { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
   .preset-detail h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
-  .preset-detail header button, .detail-actions > * { min-height: 36px; padding: 6px 10px; font: inherit; }
   .preset-detail > * + * { margin-top: 14px; }
   .preset-detail .facts { display: grid; }
   .detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; border-top: 1px solid var(--line); padding-top: 12px; }
-  .detail-actions > * { display: flex; align-items: center; gap: 7px; text-decoration: none; }
   @media (max-width: 900px) {
     .workspace-head { grid-template-columns: 1fr; gap: 12px; padding-bottom: 14px; }
     .shell { grid-template-columns: 1fr; }
@@ -370,7 +321,7 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
   }
   @media (max-width: 480px) {
     .page { padding: 20px 16px 48px; }
-    .filter-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
     .filter-fields .period-choice { grid-column: 1 / -1; }
     .grid { grid-template-columns: 1fr; }
   }
@@ -382,14 +333,23 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
 <div class="page">
   <div class="workspace-head">
     <header class="top">
-      <h1 class="ui-title">WebD 스튜디오</h1>
+      <h1 class="ui-title studio-title"><button type="button" id="studio-home" class="ui-icon-button ui-icon-quiet" aria-label="모든 프리셋으로 돌아가기" data-tip="모든 프리셋으로 돌아가기">${STUDIO_MARK}</button>WebD 스튜디오</h1>
       <span class="info" tabindex="0" data-tip="${tip(`프리셋 저장소\n생성 ${generatedAt.slice(0, 16).replace("T", " ")}\n${libPath}`)}">${ic("info")}<span class="sr">프리셋 저장소 정보</span></span>
     </header>
     <form class="bar" id="bar" role="search" aria-label="프리셋 검색" onsubmit="return false">
-      <label class="q">${ic("search")}<input id="q" class="ui-control" type="search" aria-label="프리셋 검색" placeholder="이름, 설명, 태그로 검색" autocomplete="off"></label>
+      <div class="q">${ic("search")}<input id="q" class="ui-input" type="search" aria-label="프리셋 검색" placeholder="이름, 설명, 태그로 검색" autocomplete="off"></div>
       <button type="button" class="tool ui-control" id="folder-toggle" aria-controls="tree" aria-expanded="false">${ic("folder")}<span id="folder-label">모든 프리셋</span>${ic("chevron-down")}</button>
       <button type="button" class="tool ui-control" id="filter-toggle" aria-controls="filter-fields" aria-expanded="false">필터${ic("chevron-down")}</button>
-      <select id="sort" class="ui-control" aria-label="프리셋 정렬">
+      <div class="filter-fields ui-surface" id="filter-fields">
+        <label data-tip="종류&#10;컴포넌트·화면·무늬·아이콘·토큰·효과 중 무엇을 저장했는지로 거릅니다."><span class="lb">${ic("rules")}종류</span><select id="kind" class="ui-select"><option value="">전체</option>${KINDS.map((k) => `<option value="${k}">${KIND_LABEL[k]}</option>`).join("")}</select></label>
+        <label><span class="lb">${ic("tag")}태그</span><select id="tag" class="ui-select"><option value="">전체</option></select></label>
+        <label class="period-choice"><span class="lb">${ic("calendar")}기간</span><select id="period-mode" class="ui-select"><option value="all">전체 기간</option><option value="custom">직접 지정</option></select></label>
+        <div class="period" id="date-range" hidden>
+          <label>시작일<input id="from" class="ui-input" type="date"></label>
+          <label>종료일<input id="to" class="ui-input" type="date"></label>
+        </div>
+      </div>
+      <select id="sort" class="ui-select" aria-label="프리셋 정렬">
         <option value="created:desc">최신순</option>
         <option value="created:asc">저장일 오래된순</option>
         <option value="updated:desc">수정일 최신순</option>
@@ -398,15 +358,6 @@ export function renderGallery(entries, { libPath, generatedAt, categories, cli =
         <option value="name:desc">이름 역순</option>
         <option value="kind:asc">종류별</option>
       </select>
-      <div class="filter-fields ui-surface" id="filter-fields">
-        <label data-tip="종류&#10;컴포넌트·화면·무늬·아이콘·토큰·효과 중 무엇을 저장했는지로 거릅니다."><span class="lb">${ic("rules")}종류</span><select id="kind" class="ui-control"><option value="">전체</option>${KINDS.map((k) => `<option value="${k}">${KIND_LABEL[k]}</option>`).join("")}</select></label>
-        <label><span class="lb">${ic("tag")}태그</span><select id="tag" class="ui-control"><option value="">전체</option></select></label>
-        <label class="period-choice"><span class="lb">${ic("calendar")}기간</span><select id="period-mode" class="ui-control"><option value="all">전체 기간</option><option value="custom">직접 지정</option></select></label>
-        <div class="period" id="date-range" hidden>
-          <label>시작일<input id="from" class="ui-control" type="date"></label>
-          <label>종료일<input id="to" class="ui-control" type="date"></label>
-        </div>
-      </div>
       <div class="applied" id="applied" role="group" aria-label="적용한 필터"></div>
     </form>
   </div>
@@ -417,7 +368,7 @@ ${server ? "" : `  <p class="serve-note ui-surface" id="serve-note"><span class=
     <main aria-labelledby="result-title">
       <div class="status">
         <h2 id="result-title">모든 프리셋</h2><span id="count" aria-live="polite"></span>
-        <span class="sel-chip" id="sel-chip" hidden><span id="sel-count"></span><button type="button" id="sel-clear" class="ibtn" aria-label="선택 해제" data-tip="선택 해제&#10;Esc">${ic("clear")}</button></span>
+        <span class="sel-chip" id="sel-chip" hidden><span id="sel-count">0개 선택</span><button type="button" id="sel-clear" class="ibtn ui-icon-button ui-icon-quiet ui-icon-compact" aria-label="선택 해제" data-tip="선택 해제&#10;Esc">${ic("clear")}</button></span>
       </div>
       <div id="list"></div>
     </main>
@@ -426,19 +377,19 @@ ${server ? "" : `  <p class="serve-note ui-surface" id="serve-note"><span class=
 ${server ? `<aside class="drawer ui-surface" id="atlas" aria-labelledby="atlas-title" hidden>
   <div class="drawer-head">
     <h2 id="atlas-title" tabindex="0" data-tip="묶음 시트&#10;프리셋 여러 개를 각자의 내보내기 설정대로 렌더해 한 장에 모읍니다. 서랍을 연 채로 카드를 더 고르고 ‘선택 추가’를 누르면 됩니다.">${ic("layers")}묶음 시트</h2>
-    <button type="button" class="ibtn ui-control" id="atlas-close" aria-label="닫기" data-tip="닫기&#10;Esc">${ic("clear")}</button>
+    <button type="button" class="ibtn ui-icon-button" id="atlas-close" aria-label="닫기" data-tip="닫기&#10;Esc">${ic("clear")}</button>
   </div>
   <div class="drawer-body">
-    <label class="dr-field" data-tip="묶음 이름&#10;파일 이름과 저장한 묶음 목록에 쓰입니다."><span class="lb">이름</span><input id="atlas-name" class="ui-control" value="묶음" autocomplete="off" spellcheck="false"></label>
+    <label class="dr-field" data-tip="묶음 이름&#10;파일 이름과 저장한 묶음 목록에 쓰입니다."><span class="lb">이름</span><input id="atlas-name" class="ui-input" value="묶음" autocomplete="off" spellcheck="false"></label>
     <div class="dr-row">
-      <label class="dr-field" data-tip="최대 크기&#10;시트 한 장의 최대 픽셀 크기입니다. 넘치면 여러 장으로 나눕니다."><span class="lb">최대 크기</span><select id="atlas-max" class="ui-control"><option>512</option><option>1024</option><option selected>2048</option><option>4096</option></select></label>
-      <label class="chk" data-tip="2의 거듭제곱&#10;시트 크기를 256·512·1024처럼 2의 거듭제곱으로 맞춥니다."><input type="checkbox" id="atlas-pot"><span>${ic("pot")}2의 거듭제곱</span></label>
-      <label class="chk" data-tip="투명 여백 다듬기&#10;칸마다 투명한 가장자리를 잘라 빽빽하게 배치합니다. 9·3-slice는 다듬지 않습니다."><input type="checkbox" id="atlas-trim" checked><span>${ic("trim")}여백 다듬기</span></label>
+      <label class="dr-field" data-tip="최대 크기&#10;시트 한 장의 최대 픽셀 크기입니다. 넘치면 여러 장으로 나눕니다."><span class="lb">최대 크기</span><select id="atlas-max" class="ui-select"><option>512</option><option>1024</option><option selected>2048</option><option>4096</option></select></label>
+      <label class="ui-choice" data-tip="2의 거듭제곱&#10;시트 크기를 256·512·1024처럼 2의 거듭제곱으로 맞춥니다."><input type="checkbox" class="ui-checkbox" id="atlas-pot"><span>2의 거듭제곱</span></label>
+      <label class="ui-choice" data-tip="투명 여백 다듬기&#10;칸마다 투명한 가장자리를 잘라 빽빽하게 배치합니다. 9·3-slice는 다듬지 않습니다."><input type="checkbox" class="ui-checkbox" id="atlas-trim" checked><span>여백 다듬기</span></label>
     </div>
     <div class="dr-members-head">
       <span class="count" id="atlas-count" aria-live="polite">0개</span>
       <button type="button" class="ui-control" id="atlas-add" data-tip="선택 추가&#10;목록에서 고른 카드를 이 시트에 더합니다.">${ic("plus")}선택 추가</button>
-      <button type="button" class="ui-control ibtn" id="atlas-clear" aria-label="구성 비우기" data-tip="구성 비우기&#10;이 시트에서 프리셋을 모두 뺍니다.">${ic("trash")}</button>
+      <button type="button" class="ui-icon-button ibtn" id="atlas-clear" aria-label="구성 비우기" data-tip="구성 비우기&#10;이 시트에서 프리셋을 모두 뺍니다.">${ic("trash")}</button>
     </div>
     <ol class="dr-members" id="atlas-members" aria-label="시트에 들어갈 프리셋"></ol>
     <div class="atlas-row" id="atlas-history" hidden></div>
@@ -447,18 +398,22 @@ ${server ? `<aside class="drawer ui-surface" id="atlas" aria-labelledby="atlas-t
   <div class="drawer-foot">
     <button type="button" class="ui-control" id="atlas-save" data-tip="묶음 저장&#10;구성과 설정을 이 이름으로 저장합니다.">${ic("save")}저장</button>
     <button type="button" class="ui-control" id="atlas-preview" data-tip="미리보기&#10;가장 큰 배율 한 가지만 렌더해 봅니다. 내보내기는 모든 배율을 씁니다.">${ic("eye")}미리보기</button>
-    <button type="button" class="ui-control primary" id="atlas-export" data-tip="내보내기&#10;저장한 뒤 PNG·JSON을 폴더에 씁니다.">${ic("download")}내보내기</button>
+    <button type="button" class="ui-control ui-primary" id="atlas-export" data-tip="내보내기&#10;저장한 뒤 PNG·JSON을 폴더에 씁니다.">${ic("download")}내보내기</button>
   </div>
 </aside>
 ` : ""}<div class="toast" id="toast" role="status"></div>
 
 <script id="data" type="application/json">${embed(data)}</script>
 <script>
+${SCROLLBAR_JS}
 ${TOOLTIP_JS}
+${STUDIO_UI_JS}
 ${MENUBAR_JS}
 ${THEME_PICKER_JS}
 initTooltips();
+initOverlayScrollbar();
 (() => {
+  const el = studioElement;
   const IC = ${embed(Object.fromEntries(ICON_LIST.map((n) => [n, iconSvg(n)])))};
   const ic = (n) => { const s = document.createElement("span"); s.className = "ic"; s.setAttribute("aria-hidden", "true"); s.innerHTML = IC[n] || ""; return s; };
   const DATA = JSON.parse(document.getElementById("data").textContent);
@@ -474,6 +429,7 @@ initTooltips();
   const LIB_PATH = ${embed(libPath)};
   const editHref = (id) => "/edit/" + encodeURIComponent(id);
   const $ = (id) => document.getElementById(id);
+  addSearchClear($("q"), ic("clear"));
   const els = { q: $("q"), kind: $("kind"), tag: $("tag"), from: $("from"), to: $("to"), sort: $("sort") };
   const KEY = "webd-library-view";
   const BG_KEY = "webd-library-bg";
@@ -521,17 +477,33 @@ initTooltips();
   const realFolder = () => typeof cur === "string" && cur !== "";
   const compact = matchMedia("(max-width: 900px)");
   const viewPanels = [["folder", "folder-toggle"], ["filters", "filter-toggle"]];
+  function positionFilters() {
+    const anchor = $("filter-toggle"), panel = $("filter-fields");
+    panel.style.top = (anchor.offsetTop + anchor.offsetHeight + 4) + "px";
+    panel.style.left = Math.max(0, anchor.offsetLeft + anchor.offsetWidth - panel.offsetWidth) + "px";
+  }
+  function dismissFilters(event) {
+    if ($("filter-toggle").getAttribute("aria-expanded") === "true" &&
+        !event.target.closest("#filter-toggle, #filter-fields")) showViewPanel(null);
+  }
+  document.addEventListener("pointerdown", dismissFilters);
+  document.addEventListener("focusin", dismissFilters);
+  window.addEventListener("resize", () => {
+    if ($("filter-toggle").getAttribute("aria-expanded") === "true") positionFilters();
+  });
   function showViewPanel(panel) {
     const page = $("bar").closest(".page");
     for (const [name, toggle] of viewPanels) {
       page.classList.toggle(name + "-open", panel === name);
       $(toggle).setAttribute("aria-expanded", String(panel === name));
     }
+    if (panel === "filters") positionFilters();
   }
   for (const [name, id] of viewPanels) {
     $(id).onclick = () => {
       const open = $(id).getAttribute("aria-expanded") !== "true";
       showViewPanel(open ? name : null);
+      if (open && name === "filters") els.kind.focus({preventScroll:true});
       if (open && name === "folder") $("tree").querySelector(".is-on .tree-btn")?.focus({ preventScroll: true });
     };
   }
@@ -557,9 +529,7 @@ initTooltips();
     post("/folders/move", { ids, folder: f }).then((j) => reloadWith(to + josaRo(to) + " " + j.moved.length + "개 옮겼습니다.")).catch(() => {});
   }
   function ibtn(icn, label, tipText, onclick, disabled) {
-    const b = el("button", { type: "button", class: "ibtn ui-control", "aria-label": label, "data-tip": tipText, onclick }, ic(icn));
-    if (disabled) b.disabled = true;
-    return b;
+    return studioIconButton(ic(icn), label, onclick, {class:"ibtn ui-icon-quiet ui-icon-compact", "data-tip":tipText, disabled});
   }
   function node(f, label, icn, n, depth, hasKids) {
     const on = f === cur;
@@ -568,12 +538,25 @@ initTooltips();
     const tw = hasKids
       ? el("button", { type: "button", class: "tw", "aria-label": closed.has(f) ? "펼치기" : "접기", onclick: () => { closed.has(f) ? closed.delete(f) : closed.add(f); saveClosed(); renderTree(); } }, ic(closed.has(f) ? "chevron-right" : "chevron-down"))
       : el("span", { class: "tw", "aria-hidden": "true" });
-    const btn = el("button", { type: "button", class: "tree-btn", "data-tip": f ? f + "\\n" + n + "개(하위 폴더 포함)" : null,
+    const btn = el("button", { type: "button", class: "tree-btn", "aria-current": String(on), "data-tip": f ? f + "\\n" + n + "개(하위 폴더 포함)" : null,
       onclick: () => {
         cur = f; saveCur(); renderTree(); update(); syncSel();
         if (compact.matches) { showViewPanel(null); $("folder-toggle").focus(); }
       } }, ic(icn), el("span", { class: "tn", text: label }), n && !on ? el("span", { class: "tc", text: String(n) }) : null);
     li.append(tw, btn);
+    li.oncontextmenu = event => {
+      event.preventDefault();
+      cur = f; saveCur(); renderTree(); update(); syncSel();
+      const anchor = $("tree").querySelector(".is-on .tree-btn");
+      const menu = menuPanel("폴더 작업", "move-menu");
+      for (const action of folderActions(anchor)) {
+        if (!action) { menu.append(el("div", {class:"mb-sep", role:"separator"})); continue; }
+        const item = menuItem({label:action.label, glyph:ic(action.icon), disabled:action.disabled, tip:action.tip});
+        item.onclick = () => { close(); action.run(); };
+        menu.append(item);
+      }
+      const close = openStudioPopup(menu, {x:event.clientX, y:event.clientY, restoreFocus:() => anchor.focus()});
+    };
     if (SERVER && f !== null) {
       li.addEventListener("dragover", (e) => { if (!dragIds) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; li.classList.add("drop"); });
       li.addEventListener("dragleave", () => li.classList.remove("drop"));
@@ -595,7 +578,7 @@ initTooltips();
     const parts = [head];
     if (editing) {
       const base = editing.mode === "new" ? (realFolder() ? cur + "/" : "") : (parentOf(cur) ? parentOf(cur) + "/" : "");
-      const inp = el("input", { id: "tree-edit-input", class: "ui-control", "aria-label": editing.mode === "new" ? "새 폴더 이름" : "폴더 새 이름", placeholder: editing.mode === "new" ? "새 폴더 이름" : "", spellcheck: "false", autocomplete: "off" });
+      const inp = el("input", { id: "tree-edit-input", class: "ui-input", "aria-label": editing.mode === "new" ? "새 폴더 이름" : "폴더 새 이름", placeholder: editing.mode === "new" ? "새 폴더 이름" : "", spellcheck: "false", autocomplete: "off" });
       if (editing.mode === "rename") inp.value = cur.split("/").pop();
       const done = (ok) => {
         if (!editing) return;
@@ -637,19 +620,17 @@ initTooltips();
     openDrawer(DATA.filter((d) => inFolder(d, cur)).map((d) => d.id), cur.split("/").join("-"));
   }
   /** 카드의 ‘폴더로 옮기기’ 메뉴 */
-  function openMoveMenu(anchor, ids) {
-    document.querySelector(".move-menu")?.remove();
-    const menu = el("div", { class: "move-menu ui-surface", role: "menu", "aria-label": "폴더로 옮기기" });
-    const item = (f, label, depth) => el("button", { type: "button", role: "menuitem", style: "--d:" + depth, onclick: () => { menu.remove(); moveTo(ids, f); } }, ic(f ? "folder" : "inbox"), label);
+  function openMoveMenu(anchor, ids, position = {anchor}) {
+    const menu = menuPanel("폴더로 옮기기", "move-menu");
+    const item = (folder, label, depth) => {
+      const button = menuItem({label, glyph:ic(folder ? "folder" : "inbox")});
+      button.style.setProperty("--d", depth);
+      button.onclick = () => { close(); moveTo(ids, folder); };
+      return button;
+    };
     menu.append(el("p", { class: "mm-head", text: ids.length > 1 ? ids.length + "개 옮기기" : "옮기기" }), item("", "폴더 없음", 0));
     for (const f of allFolders()) menu.append(item(f, f.split("/").pop(), f.split("/").length));
-    document.body.append(menu);
-    const r = anchor.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(document.documentElement.clientWidth - menu.offsetWidth - 8, r.right - menu.offsetWidth)) + "px";
-    menu.style.top = (r.bottom + 6 + menu.offsetHeight > innerHeight ? Math.max(8, r.top - 6 - menu.offsetHeight) : r.bottom + 6) + "px";
-    menu.querySelector("button")?.focus();
-    const close = (e) => { if (e.type === "keydown" ? e.key === "Escape" : !menu.contains(e.target)) { menu.remove(); removeEventListener("pointerdown", close, true); removeEventListener("keydown", close, true); if (e.type === "keydown") anchor.focus(); } };
-    setTimeout(() => { addEventListener("pointerdown", close, true); addEventListener("keydown", close, true); });
+    const close = openStudioPopup(menu, position);
   }
   const persist = () => { try { const s = {}; for (const k in els) s[k] = els[k].value; localStorage.setItem(KEY, JSON.stringify(s)); } catch {} };
 
@@ -684,13 +665,6 @@ initTooltips();
   }
   function groupBy(list, f) { const m = new Map(); for (const d of list) { const k = f(d); if (!m.has(k)) m.set(k, []); m.get(k).push(d); } return [...m]; }
 
-  function el(tag, attrs = {}, ...kids) {
-    const n = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v); }
-    for (const c of kids) if (c != null) n.append(c);
-    return n;
-  }
-
   function card(d) {
     const href = "./" + encodeURIComponent(d.id) + "/component.html";
     const vp = d.viewport || { width: 1200, height: 720 };
@@ -699,8 +673,8 @@ initTooltips();
     if (bgMode === "neutral") iframe.srcdoc = neutralDoc(d.html, "./" + encodeURIComponent(d.id) + "/");
     const frame = el("div", { class: d.background ? "frame" : "frame ui-checkerboard" }, iframe);
     if (bgMode === "original" && d.background) frame.style.backgroundColor = d.background;
-    const more = el("button", { type: "button", class: "card-more ibtn ui-control", "aria-haspopup": "dialog",
-      "aria-label": d.name + " 상세 및 작업", onclick: () => showCardDetails(d, href, more) }, "⋯");
+    const more = el("button", { type: "button", class: "card-more ibtn ui-icon-button", "aria-haspopup": "dialog",
+      "aria-label": d.name + " 상세 및 작업", onclick: () => showCardDetails(d, href, more) }, ic("more"));
     const actions = el("div", { class: "actions" }, more, SERVER
       ? el("a", { class: "ui-control", href: editHref(d.id) + "#export" }, ic("download"), "내보내기")
       : el("button", { type: "button", class: "ui-control", onclick: () => copy(EDIT_CMD(d.id), "편집 명령을 복사했습니다.") }, ic("terminal"), "편집 명령 복사"));
@@ -711,8 +685,8 @@ initTooltips();
     const mainHref = SERVER ? editHref(d.id) : href;
     const linkAttrs = SERVER ? { href: mainHref } : { href: mainHref, target: "_blank", rel: "noopener" };
     const art = el("article", { class: "item ui-surface" + (selected.has(d.id) ? " is-selected" : "") + (picked.includes(d.id) ? " in-sheet" : ""), "data-id": d.id },
-      SERVER ? el("button", { type: "button", class: "sel", "aria-pressed": String(selected.has(d.id)), "aria-label": d.name + " 선택", "data-tip": "선택\\n여러 개를 골라 옮기기·내보내기·묶음 시트에 씁니다. Ctrl+A로 이 폴더 전체.",
-        onclick: () => { selected.has(d.id) ? selected.delete(d.id) : selected.add(d.id); syncSel(); } }, ic("select")) : null,
+      SERVER ? el("button", { type: "button", class: "sel ui-icon-button", "aria-pressed": String(selected.has(d.id)), "aria-label": d.name + " 선택", "data-tip": "선택\\n여러 개를 골라 옮기기·내보내기·묶음 시트에 씁니다. Ctrl+A로 이 폴더 전체.",
+        onclick: () => { selected.has(d.id) ? selected.delete(d.id) : selected.add(d.id); syncSel(); } }, el("span", {class:"ui-check-mark", "aria-hidden":"true"})) : null,
       quick,
       el("a", { class: "frame-link", ...linkAttrs, tabindex: "-1", "aria-hidden": "true" }, frame),
       el("div", { class: "body" },
@@ -721,6 +695,29 @@ initTooltips();
         bgMode === "neutral" ? origBg(d.background) : null,
         cardChips(d, false), actions));
     if (SERVER) {
+      art.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        if (!selected.has(d.id)) {
+          selected.clear();
+          selected.add(d.id);
+          syncSel();
+        }
+        const ids = [...selected];
+        const menu = menuPanel("선택한 프리셋", "move-menu");
+        const position = {x:event.clientX, y:event.clientY, restoreFocus:() => more.focus()};
+        const action = (label, icon, run) => {
+          const button = menuItem({label, glyph:ic(icon)});
+          button.onclick = () => { close(); run(); };
+          menu.append(button);
+        };
+        menu.append(el("p", {class:"mm-head", text:ids.length + "개 선택"}));
+        action("폴더로 옮기기", "folder-move", () => openMoveMenu(more, ids, position));
+        action("내보내기", "download", () => exportEach(ids));
+        action("묶음 시트", "layers", () => openDrawer(ids));
+        action("ID 복사", "hash", () => copy(ids.join("\\n"), "ID를 복사했습니다."));
+        action("휴지통으로", "trash", () => trash(ids));
+        const close = openStudioPopup(menu, position);
+      });
       art.draggable = true;
       art.addEventListener("dragstart", (e) => {
         dragIds = selected.has(d.id) ? [...selected] : [d.id];
@@ -740,7 +737,7 @@ initTooltips();
       els[field].value = value; update();
       $("q").focus({ preventScroll: true });
     }
-    const chip = (field, value, text) => el("li", {}, el("button", { type: "button", "data-kind": field,
+    const chip = (field, value, text) => el("li", {}, el("button", { type: "button", class:"ui-control ui-chip", "data-kind": field,
       onclick: e => filter(field, value, e.currentTarget) }, text));
     const tags = all ? d.tags : d.tags.slice(0, 2);
     return el("ul", { class: "chips", "aria-label": "분류와 태그" },
@@ -749,7 +746,7 @@ initTooltips();
   }
 
   function showCardDetails(d, href, anchor) {
-    const dialog = el("dialog", { class: "preset-detail", "aria-labelledby": "detail-title" });
+    const dialog = el("dialog", { class: "ui-dialog preset-detail", "aria-labelledby": "detail-title" });
     const action = (label, icon, run) => el("button", { type: "button", class: "ui-control",
       onclick: () => { dialog.close(); run(); } }, ic(icon), label);
     const facts = el("ul", { class: "facts" },
@@ -772,9 +769,9 @@ initTooltips();
   }
 
   function origBg(value) {
-    if (!value) return el("p", { class: "origbg", "data-tip": "원래 배경\\n지정 없음(브라우저 기본 흰색)" }, el("i", { "aria-hidden": "true", style: "background:#fff" }), el("code", { text: "기본" }));
+    if (!value) return el("p", { class: "origbg", "data-tip": "원본 배경\\n지정 없음(브라우저 기본 흰색)" }, el("i", { "aria-hidden": "true", style: "background:#fff" }), el("code", { text: "기본" }));
     const sw = el("i", { "aria-hidden": "true" }); sw.style.background = value;
-    return el("p", { class: "origbg", "data-tip": "원래 배경\\n" + value }, sw, el("code", { text: value }));
+    return el("p", { class: "origbg", "data-tip": "원본 배경\\n" + value }, sw, el("code", { text: value }));
   }
 
   const ro = new ResizeObserver((entries) => { for (const e of entries) fit(e.target); });
@@ -788,7 +785,7 @@ initTooltips();
     const row = $("applied");
     row.replaceChildren();
     function chip(label, remove) {
-      row.append(el("button", { type: "button", class: "ui-control", "aria-label": label + " 해제", onclick: () => {
+      row.append(el("button", { type: "button", class: "ui-control ui-chip", "aria-label": label + " 해제", onclick: () => {
         remove(); update(); (row.querySelector("button") || $("filter-toggle")).focus();
       } }, label, ic("clear")));
     }
@@ -815,7 +812,10 @@ initTooltips();
       const noMatches = DATA.length > 0 && hasConditions;
       const title = !DATA.length ? "아직 저장한 프리셋이 없습니다" : noMatches ? "조건에 맞는 프리셋이 없습니다" : "이 폴더는 비어 있습니다";
       const detail = noMatches
-        ? el("button", { type: "button", class: "ui-control", text: "필터 초기화", onclick: () => { resetFilters(); els.q.focus(); } })
+        ? el("button", { type: "button", class: "ui-control", text: els.q.value.trim() ? "검색어 지우기" : "필터 초기화", onclick: () => {
+          if (els.q.value.trim()) { els.q.value = ""; update(); } else resetFilters();
+          els.q.focus();
+        } })
         : el("p", { text: !DATA.length ? "WebD에서 만든 UI를 프리셋으로 저장하면 여기에 모입니다." : "다른 폴더에서 프리셋을 이곳으로 옮길 수 있습니다." });
       root.append(el("div", { class: "empty" }, ic(noMatches ? "search" : "library"), el("strong", { text: title }), detail));
       return;
@@ -900,10 +900,12 @@ initTooltips();
     const ul = $("atlas-members"); ul.replaceChildren();
     picked.forEach((id, i) => ul.append(el("li", {},
       el("span", { class: "nm", text: nameOf(id) }),
-      el("button", { type: "button", class: "ibtn", "aria-label": nameOf(id) + " 빼기", "data-tip": "시트에서 빼기", onclick: () => { picked.splice(i, 1); atlasCount(); syncSel(); } }, ic("clear")))));
+      el("button", { type: "button", class: "ibtn ui-icon-button ui-icon-quiet ui-icon-compact", "aria-label": nameOf(id) + " 빼기", "data-tip": "시트에서 빼기", onclick: () => { picked.splice(i, 1); atlasCount(); syncSel(); } }, ic("clear")))));
   }
+  let drawerReturn;
   function openDrawer(ids, name, settings) {
     if (!$("atlas")) return;
+    if ($("atlas").hidden) drawerReturn = document.activeElement;
     picked.splice(0, picked.length, ...ids.filter((id) => DATA.some((d) => d.id === id)));
     drawerGeneration++;
     editingAtlas = settings?.name ?? null;
@@ -929,6 +931,7 @@ initTooltips();
     document.body.classList.remove("drawer-open");
     picked.length = 0;
     syncSel();
+    drawerReturn?.focus();
     return true;
   }
   function makeSheet() {
@@ -1028,52 +1031,64 @@ initTooltips();
   }
 
   function resetFilters() { els.q.value = ""; els.kind.value = ""; els.tag.value = ""; setPeriodMode(false); els.sort.value = "created:desc"; update(); }
+  $("studio-home").onclick = () => {
+    cur = null;
+    saveCur();
+    editing = null;
+    closed.clear();
+    saveClosed();
+    closeDrawer();
+    clearSel();
+    showViewPanel(null);
+    renderTree();
+    resetFilters();
+    window.scrollTo(0, 0);
+  };
   function showHelp() {
-    let dlg = $("help");
-    if (!dlg) {
-      const rows = [["Ctrl+A", "이 폴더(지금 보이는 카드) 모두 선택"], ["Esc", "서랍 닫기 · 선택 해제"], ["Delete", "고른 카드를 휴지통으로"], ["F10 · Alt", "메뉴 바로 이동"], ["끌어 놓기", "카드를 왼쪽 폴더로 옮기기"]];
-      dlg = el("dialog", { id: "help", class: "help ui-surface", "aria-labelledby": "help-title" },
-        el("h2", { id: "help-title" }, ic("info"), "단축키"),
-        el("dl", {}, ...rows.flatMap(([k, t]) => [el("dt", {}, el("kbd", { text: k })), el("dd", { text: t })])),
-        el("form", { method: "dialog" }, el("button", { class: "ui-control", text: "닫기" })));
-      document.body.append(dlg);
-    }
-    dlg.showModal();
+    const rows = [["/", "프리셋 검색"], ["Ctrl+A", "이 폴더(지금 보이는 카드) 모두 선택"], ["Esc", "서랍 닫기 또는 선택 해제"], ["Delete", "고른 카드를 휴지통으로"], ["F10", "메뉴 바로 이동"], ["Alt", "메뉴 바로 이동"], ["끌어 놓기", "카드를 왼쪽 폴더로 옮기기"]];
+    showShortcutHelp(rows, ic);
   }
   const SORTS = [...els.sort.options].map((o) => [o.value, o.textContent]);
   const suggestTip = () => "폴더 제안 적용\\n이름이 태그로 시작하는 프리셋을 그 태그 폴더로 옮깁니다." + (SUGGEST.length ? "\\n" + SUGGEST.map((s) => s.folder + " · " + s.ids.length + "개").join("\\n") : "");
   const menuAnchor = (label) => [...document.querySelectorAll("#menubar .mb-top")].find((b) => b.textContent === label) || $("menubar");
-  const menus = [
-    { label: "파일", items: () => [
+  function folderActions(anchor) {
+    return [
       { label: "새 폴더", icon: "folder-plus", disabled: !SERVER, tip: "새 폴더\\n고른 폴더 안에(없으면 맨 위에) 만듭니다.", run: () => startEdit("new") },
       { label: "폴더 이름 바꾸기", icon: "edit", disabled: !SERVER || !realFolder(), run: () => startEdit("rename") },
       { label: "폴더 지우기", icon: "trash", disabled: !SERVER || !realFolder(), tip: "폴더 지우기\\n안의 프리셋과 하위 폴더는 한 단계 위로 올라갑니다. 프리셋은 지우지 않습니다.", run: removeCur },
       { label: "폴더 제안 적용", icon: "wand", disabled: !SERVER || !SUGGEST.length || !DATA.some((d) => !d.folder), tip: suggestTip(), run: applySuggest },
       null,
+      { label: "선택 항목 폴더로 옮기기…", icon: "folder-move", disabled: !SERVER || !selected.size, run: () => openMoveMenu(anchor, [...selected]) },
+      { label:"폴더를 묶음 시트로", icon:"layers", disabled:!SERVER || !realFolder() || !$("atlas"), run:folderToAtlas },
+      null,
+      { label: "폴더 모두 펼치기", icon: "chevron-down", run: () => { closed.clear(); saveClosed(); renderTree(); } },
+      { label: "폴더 모두 접기", icon: "chevron-right", run: () => { allFolders().forEach((f) => closed.add(f)); saveClosed(); renderTree(); } },
+    ];
+  }
+  const menus = [
+    { label: "파일", items: () => [
       { label: "프리셋 저장 경로 복사", icon: "folder-open", tip: "프리셋 저장 경로 복사\\n" + LIB_PATH, run: () => copy(LIB_PATH, "프리셋 저장 경로를 복사했습니다.") },
       { label: "편집기 여는 명령 복사", icon: "terminal", disabled: SERVER, tip: "편집기 여는 명령 복사\\n파일로 연 목록에서는 카드를 눌러 바로 편집할 수 없습니다. 이 명령을 터미널에서 실행하세요.", run: () => copy(OPEN_CMD, "명령을 복사했습니다. 터미널에 붙여 넣으세요.") },
     ] },
+    { label:"폴더", items:() => folderActions(menuAnchor("폴더")) },
     { label: "편집", items: () => [
       { label: "이 폴더 모두 선택", icon: "select", key: "Ctrl+A", run: selectAll },
       { label: "선택 해제", key: "Esc", disabled: !selected.size, run: clearSel },
       null,
-      { label: "선택 항목 폴더로 옮기기…", icon: "folder-move", disabled: !SERVER || !selected.size, run: () => openMoveMenu(menuAnchor("편집"), [...selected]) },
       { label: "HTML 복사", icon: "code", disabled: selected.size !== 1, tip: "HTML 복사\\n고른 프리셋 하나의 HTML 전체를 복사합니다.", run: () => { const d = DATA.find((x) => selected.has(x.id)); copy(d.html, "HTML을 복사했습니다"); } },
       { label: "ID 복사", icon: "hash", disabled: !selected.size, run: () => copy([...selected].join("\\n"), selected.size + "개 ID를 복사했습니다.") },
       null,
       { label: "휴지통으로", icon: "trash", key: "Delete", disabled: !SERVER || !selected.size, run: () => trash([...selected]) },
     ] },
     { label: "보기", items: () => [
-      { label: "화면 테마…", run: openThemePicker },
+      { label: "화면 테마…", icon: "theme", run: openThemePicker },
       { label: "미리보기 배경", icon: "bg-original", sub: () => [
-        { label: "원래 배경", checked: bgMode === "original", run: () => setBg("original") },
+        { label: "원본 배경", checked: bgMode === "original", run: () => setBg("original") },
         { label: "중립 배경", checked: bgMode === "neutral", tip: "중립 배경\\n모든 카드를 같은 중립 회색 위에서 비교합니다. 저장된 파일은 바뀌지 않습니다.", run: () => setBg("neutral") }] },
       { label: "정렬", icon: "sort", sub: () => SORTS.map(([v, t]) => ({ label: t, checked: els.sort.value === v, run: () => { els.sort.value = v; update(); } })) },
       { label: "종류", icon: "rules", sub: () => [["", "전체"], ...Object.entries(LABEL)].map(([v, t]) => ({ label: t, checked: els.kind.value === v, run: () => { els.kind.value = v; update(); } })) },
       null,
       { label: "필터 초기화", icon: "reset", tip: "필터 초기화\\n검색·종류·태그·기간·정렬을 처음으로 되돌립니다. 고른 폴더는 그대로입니다.", run: resetFilters },
-      { label: "폴더 모두 펼치기", icon: "chevron-down", run: () => { closed.clear(); saveClosed(); renderTree(); } },
-      { label: "폴더 모두 접기", icon: "chevron-right", run: () => { allFolders().forEach((f) => closed.add(f)); saveClosed(); renderTree(); } },
     ] },
     { label: "내보내기", items: () => [
       { label: "선택 항목 내보내기", icon: "download", disabled: !SERVER || !selected.size, tip: "선택 항목 내보내기\\n고른 프리셋을 각자의 내보내기 설정대로 PNG·JSON으로 씁니다.", run: () => exportEach(DATA.filter((d) => selected.has(d.id)).map((d) => d.id)) },
@@ -1087,7 +1102,25 @@ initTooltips();
   document.addEventListener("keydown", (e) => {
     const t = e.target;
     const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
-    if (typing || document.querySelector(".mb-menu, .move-menu, dialog[open]")) return;
+    if (e.isComposing || e.defaultPrevented || document.querySelector(".mb-menu, .move-menu, dialog[open]")) return;
+    if (e.key === "Escape" && $("atlas") && !$("atlas").hidden && t.closest("#atlas")) {
+      e.preventDefault();
+      closeDrawer();
+      const back = drawerReturn?.isConnected && drawerReturn !== document.body ? drawerReturn :
+        document.querySelector(".item.is-selected .sel") || document.querySelector(".tree-node.is-on .tree-btn");
+      back?.focus({preventScroll:true});
+      return;
+    }
+    if (e.key === "Escape" && !editing) {
+      const expanded = viewPanels.find(([,id]) => $(id).getAttribute("aria-expanded") === "true");
+      if (expanded && (t.closest("#filter-fields, #tree") || t.id === expanded[1])) {
+        showViewPanel(null); $(expanded[1]).focus(); e.preventDefault(); return;
+      }
+    }
+    if (typing) return;
+    if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault(); els.q.focus(); els.q.select(); return;
+    }
     const mod = e.ctrlKey || e.metaKey;
     if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "a") { e.preventDefault(); selectAll(); }
     else if (e.key === "Escape") { if (!closeDrawer() && selected.size) clearSel(); }
