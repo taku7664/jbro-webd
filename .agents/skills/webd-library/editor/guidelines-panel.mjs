@@ -1,3 +1,6 @@
+import { extraActions, fillChip } from "./studio-controls.mjs";
+import { versionLabel } from "./review-ui.mjs";
+
 export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go, draftKey, onDirty }) {
   const { node, button, field, select, icon, modal } = ui;
   const call = (action, data) => adapter.call("guidelines", action, data);
@@ -91,11 +94,12 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go, draftKe
   function renderReferences(items, readonly) {
     list.replaceChildren();
     refTitle.textContent = items.length ? "레퍼런스 " + items.length : "레퍼런스";
-    if (!items.length) list.append(node("p", "지정한 레퍼런스가 없습니다.", "guide-empty"));
+    references.hidden = readonly && !items.length;
     for (const ref of items) {
       const row = node("article", "", "guide-ref");
       if (ref.kind === "photo") {
         const img = node("img");
+        img.loading = "lazy"; img.decoding = "async";
         img.src = assetUrl(ref.asset); img.alt = ref.label;
         const enlarge = button("", () => act(async () => {
           const full = node("img", "", "guide-full-photo"); full.src = img.src; full.alt = ref.note || ref.label;
@@ -105,12 +109,15 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go, draftKe
         enlarge.setAttribute("aria-label", ref.label + " 크게 보기");
         enlarge.append(img); row.append(enlarge);
       }
+      const versionName = ref.kind === "example" && ref.label === ref.sourceVersion;
+      const label = versionName ? (ref.sourceVersion === "current" ? "현재 저장본" : versionLabel(ref.sourceVersion)) : ref.label;
       const details = node("div", "", "guide-ref-body");
-      details.append(node("strong", ref.label), node("p", ref.note || "참고 메모 없음"));
+      if (!ref.target) details.append(node("strong", label));
+      if (ref.note) details.append(node("p", ref.note));
       const actions = node("div", "", "review-actions");
       if (ref.kind === "example") actions.append(button("예시 보기", () => act(async () => {
         const data = await call("example", { ref: ref.id, version });
-        await adapter.preview(data.html, data.label, null, data.target);
+        await adapter.preview(data.html, label, null, data.target);
       })));
       if (!readonly) {
         actions.append(button("메모 수정", () => act(async () => {
@@ -118,10 +125,15 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go, draftKe
           if (await modal({name:"guide-note", title:"참고 메모 수정", content:input,
             choices:[["cancel","취소"],["save","메모 저장",true]]})) await write("note", {ref:ref.id, note:input.value});
         })), button("제거", () => act(async () => {
-          if (await confirm("레퍼런스 제거", ref.label + "을 현재 지침에서 제거할까요?", "제거")) await write("remove", {ref:ref.id});
+          if (await confirm("레퍼런스 제거", label + "을 현재 지침에서 제거할까요?", "제거")) await write("remove", {ref:ref.id});
         })));
       }
-      if (actions.childElementCount) details.append(actions);
+      if (ref.kind === "example") {
+        const view = actions.firstElementChild;
+        if (ref.target) { fillChip(view,[label],null,ref.target.split(":")[0]); details.prepend(view); }
+        else details.append(view);
+      }
+      if (actions.childElementCount) details.append(extraActions(label,[...actions.children]));
       row.append(details); list.append(row);
     }
   }
@@ -131,12 +143,18 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go, draftKe
     const file = field("input", "예시 사진");
     file.type = "file"; file.accept = "image/png,image/jpeg,image/webp,image/gif";
     const versions = await adapter.call("versions", "list");
-    const choice = select("저장 버전", [["current","현재 저장본"], ...versions.files.map(f => [f, f])]);
+    const choice = select("저장 버전", [["current","현재 저장본"], ...versions.files.map(f => [f, versionLabel(f)])]);
     const note = field("textarea", "참고할 점"); note.placeholder = "예: 종이 질감만 참고하고 색은 현재 팔레트를 유지";
     const noteLabel = node("label", "참고할 점"); noteLabel.append(note);
-    const targetLabel = node("p", adapter.selectionLabel() || "캔버스에서 요소를 먼저 선택하세요.");
+    const selectedLabel = adapter.selectionLabel();
+    type.querySelector('option[value="target"]').disabled = !selectedLabel;
+    const targetLabel = node("p", selectedLabel || "");
+    file.onchange = () => file.setCustomValidity(file.files[0]?.size > 3 * 1024 * 1024 ? "3 MiB 이하의 사진을 선택하세요." : "");
     function fields() {
-      file.hidden = type.value !== "photo"; choice.hidden = type.value !== "version"; targetLabel.hidden = type.value !== "target";
+      file.hidden = type.value !== "photo";
+      file.disabled = file.hidden;
+      file.required = !file.hidden;
+      choice.hidden = type.value !== "version"; targetLabel.hidden = type.value !== "target";
     }
     type.onchange = fields; fields();
     form.append(type, file, choice, targetLabel, noteLabel);
@@ -171,7 +189,7 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go, draftKe
       content.replaceChildren();
       add.hidden = Boolean(which);
       title.textContent = which ? "저장 당시 지침" : "프리셋 지침";
-      scope.textContent = which === "current" ? "현재 HTML 저장 시점" : which || "";
+      scope.textContent = which === "current" ? "현재 HTML 저장 시점" : which ? versionLabel(which) : "";
       scope.hidden = !which;
       if (which) {
         content.append(node("p", doc ? doc.text || "저장 당시 지침이 비어 있습니다." : "당시 지침 기록 없음", "guide-readonly"));
@@ -189,6 +207,7 @@ export function createGuidelinesPanel({ pane, ui, adapter, assetUrl, go, draftKe
         if (draft) {
           if (draft.base !== revision) status.textContent = "외부에서 지침이 변경됐습니다. 작성 중인 문장을 보관한 뒤 최신 지침을 다시 읽으세요.";
           currentText = draft.prior; revision = draft.base; editor.value = draft.text; draft = null;
+          if (!status.textContent && dirty()) status.textContent = "저장 안 됨";
         }
         content.append(editor, toolbar);
       }

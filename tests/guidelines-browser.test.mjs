@@ -61,10 +61,12 @@ test("지침 탭에서 지정 사진·원문 저장, CLI 외부 수정·충돌, 
   assert.equal(live().guidelines.text,A);
   await button("#pane-guidelines","추가");
   await wait(()=>document.querySelector("#guide-add")?.open);
+  await click("#guide-add textarea"); await c.send("Input.insertText",{text:"표면의 결만 참고하고 색은 현재 팔레트를 유지합니다."});
+  await button("#guide-add","추가");
+  assert.equal(await c.evaluate(()=>document.querySelector("#guide-add")?.open && document.querySelector("#guide-add input[type=file]").validity.valueMissing),true);
   const {root}=await c.send("DOM.getDocument");
   const {nodeId}=await c.send("DOM.querySelector",{nodeId:root.nodeId,selector:"#guide-add input[type=file]"});
   await c.send("DOM.setFileInputFiles",{nodeId,files:[photo]});
-  await click("#guide-add textarea"); await c.send("Input.insertText",{text:"표면의 결만 참고하고 색은 현재 팔레트를 유지합니다."});
   await button("#guide-add","추가");
   await wait(()=>document.querySelector(".guide-ref img")?.naturalWidth>0);
   const ref=live().guidelines.references[0];
@@ -93,20 +95,23 @@ test("지침 탭에서 지정 사진·원문 저장, CLI 외부 수정·충돌, 
   await wait(()=>document.querySelectorAll(".guide-ref").length===2);
   const pinned=live().guidelines.references[1];
   assert.match(pinned.target,/button:/);
-  await button(".guide-ref:nth-child(2)","예시 보기");
+  await click(".guide-ref:nth-child(2) .ui-element-chip");
   await wait(()=>document.querySelector("#review-frame")?.contentDocument?.querySelector("button"));
   await click("#review-preview button");
   await wait(()=>!document.querySelector("#review-preview"));
+  await click(".guide-ref:nth-child(2) summary");
   await button(".guide-ref:nth-child(2)","메모 수정");
   await wait(()=>document.querySelector("#guide-note")?.open);
   await click("#guide-note textarea"); await c.send("Input.insertText",{text:"선택 당시 모습"});
   await button("#guide-note","메모 저장");
   await wait(()=>document.querySelector(".guide-ref:nth-child(2)")?.textContent.includes("선택 당시 모습"));
+  await click(".guide-ref:nth-child(2) summary");
   await button(".guide-ref:nth-child(2)","제거");
   await wait(()=>document.querySelector("#guide-confirm")?.open); await button("#guide-confirm","제거");
   await wait(()=>document.querySelectorAll(".guide-ref").length===1);
   setHtml("HTML 1","overwrite");
   await click("#guide-text"); await c.send("Input.insertText",{text:"편집 중"});
+  assert.equal(await c.evaluate(()=>document.querySelector(".guide-status").textContent),"저장 안 됨");
   const B="금색은 보상과 최상위 장비에 사용합니다.";
   cli("guidelines","set","--text",B,"--revision",live().revision);
   await button("#pane-guidelines","지침 저장");
@@ -133,7 +138,7 @@ test("지침 탭에서 지정 사진·원문 저장, CLI 외부 수정·충돌, 
   await click("#tab-versions");
   await wait(()=>document.querySelector("#version-list article"));
   await c.evaluate(version=>{
-    const row=[...document.querySelectorAll("#version-list article")].find(el=>el.querySelector("time").title===version);
+    const row=[...document.querySelectorAll("#version-list article")].find(el=>el.querySelector("time").dataset.tip===version);
     [...row.querySelectorAll("button")].find(el=>el.textContent==="당시 지침").click();
   },versionA);
   await wait(text=>document.querySelector(".guide-readonly")?.textContent===text,A);
