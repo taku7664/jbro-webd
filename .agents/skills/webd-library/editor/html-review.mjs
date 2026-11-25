@@ -73,9 +73,9 @@ export function createHtmlReview(ctx, ui) {
     frame.srcdoc = (snapshot.doctype ? "<!doctype html>" : "") + snapshot.documentElement.outerHTML;
     return frame;
   }
-  function preview(html, title, anchor, target) {
+  function preview(html, title, anchor, target, restore) {
     const frame = snapshotFrame(html, anchor, target);
-    return ui.modal({ name: "review-preview", title, wide: true, content: frame, choices: [["cancel", "편집기로 돌아가기"]] });
+    return ui.modal({ name: "review-preview", title, wide: true, content: frame, choices: [["cancel", "편집기로 돌아가기"], ...(restore ? [["restore","이 버전 복원",true]] : [])] });
   }
   function compare(reply, thread) {
     const anchor = reply.anchor || thread.originalAnchor || thread.anchor;

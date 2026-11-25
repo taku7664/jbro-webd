@@ -1545,7 +1545,7 @@ const openGuidelines = version => showTab("guidelines", version);
 const guides = createGuidelinesPanel({ pane: $("pane-guidelines"), ui, adapter, go: openGuidelines, draftKey: "webd:guide:" + ID,
   onDirty(value) { guideDirty = value; updateState(); },
   assetUrl: file => "/lib/" + encodeURIComponent(ID) + "/" + file });
-const review = createReviewPanel({ openGuidelines, comments: $("pane-comments"), versions: $("pane-versions"),
+const review = createReviewPanel({ openGuidelines, restoreVersion, comments: $("pane-comments"), versions: $("pane-versions"),
   adapter, ui, versionsChanged: refreshLibInfo, redraw: () => { needDraw = true; }, message: flash });
 window.addEventListener("pagehide", event => { if (!event.persisted) review.dispose(); });
 

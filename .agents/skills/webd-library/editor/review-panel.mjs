@@ -1,6 +1,6 @@
 const STATES = { pending: "미처리", waiting: "확인 대기", closed: "닫힘" };
 
-export function createReviewPanel({ comments, versions, ui, adapter, redraw, message, versionsChanged, openGuidelines }) {
+export function createReviewPanel({ comments, versions, ui, adapter, redraw, message, versionsChanged, openGuidelines, restoreVersion }) {
   const { node, named, field, select, button, icon, modal } = ui;
   const { call, selectedTarget, matching, reveal, preview, selectionLabel } = adapter;
   const doc = comments.ownerDocument;
@@ -206,7 +206,10 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
       const row = node("article", "", "review-version"), actions = node("div", "", "review-actions");
       const parts = /^(\d{4}-\d{2}-\d{2})T(\d{2})(\d{2})(\d{2})([+-]?)(\d{2})(\d{2})(?:-(\d+))?\.html$/.exec(version);
       const display = parts ? parts[1] + " " + parts[2] + ":" + parts[3] + ":" + parts[4] + (parts[8] ? " · " + parts[8] : "") : version;
-      actions.append(button("보기", run(async () => preview((await call("versions", "show", { version })).html, version))),
+      actions.append(button("보기", run(async () => {
+        const result = await preview((await call("versions", "show", { version })).html, display, null, null, !!restoreVersion);
+        if (result === "restore") await restoreVersion({ file:version, at:display });
+      })),
         button("삭제", run(async () => {
           if (!await confirmAction("구버전 삭제", display + " 버전을 삭제할까요?", "버전 삭제")) return;
           await call("versions", "delete", { version });
