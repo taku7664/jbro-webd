@@ -1,3 +1,5 @@
+import {studioElement as el, studioIconButton, radioChoiceGroup} from "./studio-ui.mjs";
+import { stepper, fillChip } from "./studio-controls.mjs";
 // export-panel.mjs — 편집기의 "내보내기" 탭. 설계: docs/EXPORT-DESIGN.md 6-2절.
 //
 // 흐름: 설정을 바꾸면 → 사양을 export.json에 저장(0.5초 뒤) + 서버가 실제로 렌더한 결과 미리보기(0.6초 뒤)
@@ -118,7 +120,7 @@ export function initExport(ctx) {
         }), targetNote()), "대상\n무엇을 내보낼지 정합니다."),
         row("배경", seg("background", [
           ["transparent", "투명", "bg-transparent", "투명\n배경 없이 알파로 찍습니다."],
-          ["keep", "원래 배경", "bg-keep", "원래 배경\n컴포넌트의 배경색까지 찍습니다."],
+          ["keep", "원본 배경", "bg-keep", "원본 배경\n컴포넌트의 배경색까지 찍습니다."],
         ], spec.background, (v) => { spec.background = v; changed(); }), "배경"),
         row("범위", seg("bounds", [
           ["ink", "그려진 픽셀", "bounds-ink", "그려진 픽셀\n그림자·광채까지 넣고 빈 여백은 잘라 냅니다."],
@@ -133,10 +135,8 @@ export function initExport(ctx) {
           ["sheet", "시트 한 장", "layout-sheet", "시트 한 장\n모든 칸을 PNG 하나에 모으고 JSON frameTags에 상태 이름을 적습니다."],
           ["files", "상태마다 파일", "layout-files", "상태마다 파일\n이름_상태.png로 따로 씁니다."],
         ], spec.output.layout, (v) => { spec.output.layout = v; changed({ preview: false }); }), "형태")] : []),
-        row("배율", seg("scale", [1, 2, 3, 4].map((s) => [String(s), `${s}x`, `scale-${s}`,
-          `${s}x\n${s === 1 ? "CSS 크기 그대로(1px = 1픽셀) 찍습니다." : `CSS 1px을 ${s}×${s}픽셀로 다시 렌더해 찍습니다. 파일 이름에 @${s}x가 붙습니다.`}`]),
-        String(spec.scales[0]), (v) => { spec.scales = [Number(v)]; changed(); }, "stack"),
-          "배율\n게임에서 쓸 해상도 하나를 고릅니다. 확대가 아니라 다시 렌더하므로 선과 글자가 선명합니다."),
+        row("배율", stepper({ label:"내보내기 배율", value:spec.scales[0], min:1, max:4, unit:"×", key:"scale",
+          decrease:"배율 감소", increase:"배율 증가", commit:setScale, step:dir => setScale(spec.scales[0] + dir) }).group, "배율"),
         row("폴더", field("folder", input("dir", spec.output.dir, (v) => { spec.output.dir = v; changed({ preview: false }); }, { placeholder: "기본 폴더", spellcheck: "false", "aria-label": "내보낼 폴더" }),
           spec.output.dir ? iconBtn("reset", "기본 폴더로", `기본 폴더로\n${defaultDir}`, () => { spec.output.dir = ""; changed({ preview: false }); render(); }) : null),
           `폴더\n비워 두면 기본 폴더에 씁니다.\n${defaultDir}\n이 컴포넌트만 다른 곳에 쓰려면 전체 경로를 적으세요.`),
@@ -153,7 +153,7 @@ export function initExport(ctx) {
     const sides = [["l", "왼쪽", m !== "three-v"], ["t", "위", m !== "three-h"], ["r", "오른쪽", m !== "three-v"], ["b", "아래", m !== "three-h"]];
     return [
       row("인셋", el("div", { class: "xp-insets" },
-        ...sides.map(([k, lab, on]) => el("label", { class: "xp-inset" + (on ? "" : " off"), "data-tip": on ? `${lab} 인셋` : `${lab} 인셋\n이 자르기에서는 쓰지 않습니다.` }, icon(`side-${k}`),
+        ...sides.map(([k, lab, on]) => el("label", { class: "ui-input-group xp-inset" + (on ? "" : " off"), "data-tip": on ? `${lab} 인셋` : `${lab} 인셋\n이 자르기에서는 쓰지 않습니다.` }, icon(`side-${k}`),
           num(`inset-${k}`, on ? spec.slice.insets[k] : 0, (v) => { spec.slice.insets[k] = v; estimateNote = ""; changed(); }, { disabled: !on, "aria-label": `${lab} 인셋` }))),
         iconBtn("wand", "인셋 추정", `인셋 추정\nCSS의 테두리·radius·clip-path 모서리 깎임으로 인셋을 정합니다.${estimateNote ? `\n${estimateNote}` : ""}`, () => estimate(true))),
         `인셋\n모서리처럼 늘어나면 안 되는 폭(CSS px)입니다.\n미리보기의 안내선을 끌어도 바뀝니다.${estimateNote ? `\n${estimateNote}` : ""}`),
@@ -178,7 +178,7 @@ export function initExport(ctx) {
     const on = an.enabled !== false;
     const nowTip = now.length ? `지금 상태: ${now.names.slice(0, 2).join(", ")} · ${+(now.length / 1000).toFixed(2)}초 → ${n}프레임` : "지금 상태에는 CSS 애니메이션(@keyframes)이 없습니다.";
     const fps = seg("fps", FPS_CHOICES.map((v) => [String(v), String(v), null, `${v} fps\n초당 ${v}프레임으로 찍습니다.`]), String(an.fps), (v) => { spec.animation = { ...an, fps: Number(v) }; changed(); ctx.onAnimationChange?.(); }, "tight");
-    if (!on) fps.classList.add("is-off");
+    fps.hidden = !on;
     return row("애니메이션", el("div", { class: "xp-anim" },
       toggle("film", "프레임", on, (v) => { spec.animation = { ...an, enabled: v }; changed(); ctx.onAnimationChange?.(); },
         `프레임으로 찍기\nCSS 애니메이션을 fps 간격 프레임으로 찍습니다.\n${nowTip}`),
@@ -190,17 +190,23 @@ export function initExport(ctx) {
   function stateRow() {
     const list = spec.states || [];
     const tip = "상태\nCSS에서 찾은 상태(:hover, [aria-pressed] 등)를 상태마다 다시 렌더합니다.\n기본과 똑같아 보이는 상태는 내보낼 때 뺍니다.\n미리보기 위 타임라인에서 상태를 골라 볼 수 있습니다.";
-    const base = el("button", { type: "button", class: "xp-tog is-fixed", "aria-pressed": "true", disabled: "", "data-tip": list.length ? "기본\n기본 상태는 늘 첫 칸입니다." : "기본\nCSS에 상태 규칙이 없어 기본 한 장만 찍습니다." }, icon("state-base"), el("span", { text: "기본" }));
+    const base = el("button", { type: "button", class: "xp-tog ui-choice is-fixed", "aria-pressed": "true", disabled: "", "data-tip": list.length ? "기본\n기본 상태는 늘 첫 칸입니다." : "기본\nCSS에 상태 규칙이 없어 기본 한 장만 찍습니다." }, icon("state-base"), el("span", { text: "기본" }));
     if (!detected) return row("상태", el("div", { class: "xp-toggles" }, base, el("span", { class: "xp-busy is-on", "data-tip": "상태를 찾는 중입니다." }, icon("spinner", "spin"))), tip);
     return row("상태", el("div", { class: "xp-toggles" }, base,
       ...list.map((s) => toggle(null, s.label, s.include !== false, (on) => { s.include = on; changed(); },
         `${s.label}\n${s.tokens.map((x) => x.kind === "pseudo" ? `:${x.name}` : x.kind === "attr" ? `[${x.name}="${x.value}"]` : `.${x.name}`).join(" + ")} → ${s.key}`))), tip);
   }
 
+  function setScale(value) {
+    if (!spec || value === spec.scales[0] || value < 1 || value > 4) return;
+    spec.scales = [value]; changed();
+  }
   function targetNote() {
     if (spec.target.kind === "root") return null;
     const elx = ctx.resolve(spec.target.path);
-    return el("code", { class: "xp-target" + (elx ? "" : " is-lost"), "data-tip": elx ? "내보낼 요소" : "내보낼 요소\n저장된 요소를 찾지 못했습니다. 계층에서 다시 고르세요.", text: elx ? (spec.target.label || "(요소)") : `${spec.target.label || "요소"} — 찾지 못함` });
+    const chip = el("button", { type:"button", class:"xp-target", disabled:!elx, onclick:() => ctx.revealTarget(elx) });
+    fillChip(chip,[elx ? spec.target.label || ctx.label(elx) : "찾지 못한 요소"], elx);
+    return chip;
   }
 
   let players = [];
@@ -276,14 +282,14 @@ export function initExport(ctx) {
     const summary = `내보내기\n${k > 1 && spec.output.layout === "sheet" ? "시트 " : ""}PNG ${files}장 + JSON ${files}개 (${k > 1 ? `${k}칸 · ` : ""}${spec.scales.map((x) => `${x}x`).join("·")})\n→ ${dir}${dirty ? "\n저장하지 않은 CSS 변경도 화면 그대로 내보냅니다." : ""}`;
     const at = lastExport ? String(lastExport.at).slice(5, 16).replace("T", " ") : "";
     foot.replaceChildren(el("div", { class: "xp-actions" },
-      el("button", { type: "button", class: "primary ui-primary xp-go", disabled: busy || null, "aria-busy": busy ? "true" : null, "data-tip": summary, onclick: doExport },
-        icon(busy ? "spinner" : "download", busy ? "spin" : ""), el("span", { text: busy ? "내보내는 중" : "내보내기" }),
-        dirty ? el("span", { class: "xp-dirty-dot", "aria-label": "저장하지 않은 변경 포함" }) : null),
       lastExport ? el("span", { class: `xp-last${justDone ? " done" : ""}`, "data-tip": `${justDone ? "방금 내보냄" : "마지막 내보내기"}\n${at} · ${lastExport.files.length}개 파일` },
         icon("check"), el("span", { text: `${at} · ${lastExport.files.length}개` })) : null,
       lastExport ? iconBtn("folder-open", "폴더 열기", `폴더 열기\n${dir}`, async () => {
         const r = await ctx.api("/reveal", { method: "POST", body: "{}" }); if (!r.ok) setStatus((await r.json().catch(() => ({}))).error || "폴더를 열지 못했습니다.");
-      }) : null));
+      }) : null,
+      el("button", { type: "button", class: "primary ui-primary xp-go", disabled: busy || null, "aria-busy": busy ? "true" : null, "data-tip": summary, onclick: doExport },
+        icon(busy ? "spinner" : "download", busy ? "spin" : ""), el("span", { text: busy ? "내보내는 중" : "내보내기" }),
+        dirty ? el("span", { class: "xp-dirty-dot", "aria-label": "저장하지 않은 변경 포함" }) : null)));
   }
 
   function setStatus(text) { const s = pane.querySelector(".xp-status"); if (s) { s.textContent = text; s.classList.remove("err"); } }
@@ -343,7 +349,7 @@ export function initExport(ctx) {
             if (m !== "three-h") lines.push(["t", "h", r.top + ins.t], ["b", "h", r.top + r.height - ins.b]);
             for (const [side, dir, pos] of lines) {
               const g = dir === "v" ? box("xg-line v", pos - 4, r.top, 9, r.height) : box("xg-line h", r.left, pos - 4, r.width, 9);
-              g.dataset.side = side; g.title = `${side.toUpperCase()} 인셋 ${ins[side]}px — 끌어서 바꾸기`;
+              g.dataset.side = side; g.dataset.tip = `${side.toUpperCase()} 인셋 ${ins[side]}px — 끌어서 바꾸기`;
               g.addEventListener("pointerdown", (e) => startDrag(e, side, r));
               overlay.append(g);
             }
@@ -395,32 +401,34 @@ export function initExport(ctx) {
   const ARIA = { target: "대상", background: "배경", bounds: "범위", slice: "자르기", fill: "가운데", size: "크기", layout: "형태", fps: "초당 프레임", scale: "배율" };
   /** 하나만 고르는 칸. options: [값, 이름, 아이콘, 툴팁]. variant: stack(아이콘 위·이름 아래), tight(숫자) */
   function seg(key, options, value, on, variant = "") {
-    return el("div", { class: "xp-seg" + (variant ? ` is-${variant}` : ""), role: "radiogroup", "aria-label": ARIA[key] ?? key },
-      ...options.map(([v, t, ic, tip]) => el("button", { type: "button", role: "radio", "aria-checked": String(v === value), "data-xp": `${key}-${v}`, "data-tip": tip || null,
-        onclick: () => { if (v !== value) on(v); } }, ic ? icon(ic) : null, el("span", { class: "xp-seg-t", text: t }))));
+    return radioChoiceGroup(ARIA[key] ?? key, "xp-seg" + (variant ? " is-" + variant : ""),
+      options.map(([v, label, glyph, tip]) => ({
+        value:v, label, attrs:{class:"ui-control", "data-xp":key + "-" + v, "data-tip":tip},
+        content:[glyph ? icon(glyph) : null, el("span", {class:"xp-seg-t", text:label})],
+      })), value, next => { if (next !== value) on(next); });
   }
   /** 켜고 끄는 칩(체크박스 대신). 아이콘 + 이름 */
   function toggle(ic, text, on, cb, tip = "") {
-    return el("button", { type: "button", class: "xp-tog", "aria-pressed": String(!!on), "data-xp": `tog-${text}`, "data-tip": tip || null, onclick: () => cb(!on) },
-      ic ? icon(ic) : el("span", { class: "xp-tog-mark", "aria-hidden": "true" }), el("span", { text }));
+    return el("button", { type: "button", class: "xp-tog ui-choice", "aria-pressed": String(!!on), "data-xp": `tog-${text}`, "data-tip": tip || null, onclick: () => cb(!on) },
+      ic ? icon(ic) : el("span", { class: "ui-check-mark", "aria-hidden": "true" }), el("span", { text }));
   }
   /** 아이콘만 있는 버튼(이름은 aria-label, 설명은 툴팁) */
   function iconBtn(ic, label, tip, onclick) {
-    return el("button", { type: "button", class: "xp-ibtn", "aria-label": label, "data-tip": tip, onclick }, icon(ic));
+    return studioIconButton(icon(ic), label, onclick, {class:"xp-ibtn", "data-tip":tip});
   }
   /** 입력칸 앞에 아이콘 */
   function field(ic, inputEl, after = null) {
     return el("div", { class: "xp-field" }, icon(ic), inputEl, after);
   }
   function input(key, value, on, attrs = {}) {
-    const i = el("input", { type: "text", class: "xp-input", "data-xp": key, autocomplete: "off", ...attrs });
+    const i = el("input", { type: "text", class: "ui-input xp-input", "data-xp": key, autocomplete: "off", ...attrs });
     i.value = value ?? "";
     i.addEventListener("change", () => on(i.value.trim()));
     i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); i.blur(); } });
     return i;
   }
   function num(key, value, on, attrs = {}) {
-    const i = el("input", { type: "number", class: "xp-num", "data-xp": key, min: "0", step: "1", inputmode: "numeric", ...attrs });
+    const i = el("input", { type: "number", class: "ui-input xp-num", "data-xp": key, min: "0", step: "1", inputmode: "numeric", ...attrs });
     i.value = String(value);
     i.addEventListener("change", () => on(Math.max(0, Math.round(Number(i.value) || 0))));
     return i;
@@ -460,7 +468,7 @@ export function initExport(ctx) {
     ready: () => Boolean(spec),
     exportNow() { if (spec) doExport(); },
     scale: () => spec?.scales?.[0] ?? 1,
-    setScale(s) { if (!spec || spec.scales[0] === s) return; spec.scales = [s]; changed(); },
+    setScale,
     hasExport: () => Boolean(lastExport),
     async reveal() { const r = await ctx.api("/reveal", { method: "POST", body: "{}" }); if (!r.ok) setStatus((await r.json().catch(() => ({}))).error || "폴더를 열지 못했습니다."); return r.ok; },
     /** 편집기가 지금 미리보기의 애니메이션을 다시 읽었다(애니메이션 줄의 안내 문구만 갱신) */
@@ -532,14 +540,4 @@ export function evalLen(s, base) {
   }
   if (s.endsWith("%")) return (parseFloat(s) / 100) * base;
   return parseFloat(s) || 0;
-}
-
-function el(tag, attrs = {}, ...kids) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v == null || v === false) continue;
-    if (k === "text") n.textContent = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? "" : v);
-  }
-  for (const c of kids) if (c != null) n.append(c);
-  return n;
 }

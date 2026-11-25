@@ -98,7 +98,7 @@
   "version": 1,
   "name": "slot-button",                 // 파일 이름 바탕
   "target": { "kind": "root" },          // 또는 { "kind": "element", "path": [1,0,2], "label": "div.panel" }
-  "background": "transparent",           // transparent | keep (컴포넌트 원래 배경 포함)
+  "background": "transparent",           // transparent | keep (컴포넌트 원본 배경 포함)
   "bleed": "auto",                       // 그림자·광채가 상자 밖으로 나간 만큼 자동 포함 | none
   "scales": [1, 2],
   "slice": {
