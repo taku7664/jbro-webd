@@ -110,6 +110,7 @@ export function deletedAnchorsOnSave(dir, previous, next, mapping, known = []) {
 export function comments(dir, action, input = {}, commit) {
   const path = join(dir, ".comments.json"), component = join(dir, "component.html");
   const threads = existsSync(path) ? JSON.parse(read(path)) : [];
+  if (action === "waiting-count") return { count: threads.filter(t => t.state === "waiting").length };
   const html = read(component), hash = revision(html);
   const elements = targets(html);
   const snapshots = join(dir, ".comment-snapshots");
@@ -193,7 +194,14 @@ export function comments(dir, action, input = {}, commit) {
       t.additionalTargets = additionalTargets;
       t.anchor = anchor; t.binding = binding; t.label = input.label || el.target;
     }
-  } else if (action === "close") t.state = "closed";
+  } else if (action === "close" || action === "reopen") {
+    if (input.revision != null && String(input.revision) !== String(t.revision)) fail("코멘트가 변경되었습니다. 다시 확인하세요.",409);
+    if (action === "close") t.state = "closed";
+    else {
+      if (t.state !== "closed") fail("이미 열린 코멘트입니다.",409);
+      t.state = t.replies.at(-1)?.author === "ai" ? "waiting" : "pending";
+    }
+  }
   else if (action === "request") {
     if (t.state === "closed") fail("닫힌 코멘트입니다.");
     t.replies.push({ at: now, author: "user", text });
@@ -208,7 +216,7 @@ export function comments(dir, action, input = {}, commit) {
     if (next === html || editingHtml() === next) fail("변경된 HTML이 필요합니다.");
     t.replies.push({ at: now, author: "ai", text, anchor:t.anchor, beforeTarget:currentTarget(t,elements,hash)?.target, before: snapshot(html), after: snapshot(next) });
     t.state = "waiting";
-  } else fail("코멘트 작업은 targets/list/show/add/apply/request/rebind/close 중 하나입니다.");
+  } else fail("코멘트 작업은 targets/list/show/add/apply/request/rebind/close/reopen 중 하나입니다.");
   if (action !== "add") changed.revision++;
   changed.updated = now;
   if (next !== html) {

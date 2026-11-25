@@ -1,3 +1,5 @@
+import { segments } from "./studio-controls.mjs";
+import { bindComparisonSplit } from "./comparison-split.mjs";
 import { markTargets } from "./review-targets.mjs";
 
 export function createHtmlReview(ctx, ui) {
@@ -14,15 +16,16 @@ export function createHtmlReview(ctx, ui) {
     if (items.length === 1) return items[0];
     return items.length === 0 && visibleHash === ctx.hash() ? ctx.resolveOrigin(thread.target) : null;
   }
-  async function selectedTarget(group = false) {
-    const el = ctx.selected();
+  async function selectedTarget(group = false, pinned = null) {
+    const el = pinned ? pinned[0] : ctx.selected();
     if (!el?.isConnected) throw new Error("대상 요소를 선택하세요.");
-    const nodes = group && ctx.selectedElements ? ctx.selectedElements() : [el];
+    const nodes = pinned || (group && ctx.selectedElements ? ctx.selectedElements() : [el]);
     const map = await call("comments","targets",{map:true});
-    if (!el.isConnected || el !== ctx.selected()) throw new Error("선택이 바뀌었습니다. 현재 요소를 확인하세요.");
+    if (nodes.some(node => !node.isConnected || node.ownerDocument !== ctx.document())) throw new Error("작성 대상을 다시 선택해 주세요.");
+    if (!pinned && el !== ctx.selected()) throw new Error("선택이 바뀌었습니다. 현재 요소를 확인하세요.");
     if (map.hash !== ctx.hash()) throw new Error("원본이 바뀌었습니다. 현재 버전을 확인하세요.");
     const current = group && ctx.selectedElements ? ctx.selectedElements() : [ctx.selected()];
-    if (nodes.length !== current.length || nodes.some((node, i) => node !== current[i])) throw new Error("선택이 바뀌었습니다.");
+    if (!pinned && (nodes.length !== current.length || nodes.some((node, i) => node !== current[i]))) throw new Error("선택이 바뀌었습니다.");
     const parsed = new DOMParser().parseFromString(map.mappingHtml, "text/html");
     function locate(el) {
       const existing = el.getAttribute("data-webd-anchor");
@@ -85,32 +88,15 @@ export function createHtmlReview(ctx, ui) {
     const content = ui.node("div", "", "review-comparison");
     const bar = ui.node("div", "", "comparison-bar");
     const viewport = ui.node("div", "", "comparison-viewport");
-    const tabs = ui.node("div", "", "comparison-switch");
-    tabs.setAttribute("role", "group");
-    tabs.setAttribute("aria-label", "비교 방식");
+    const tabs = segments("비교 방식", [["before","변경 전"],["split","분할"],["after","변경 후"]], "split", choose);
+    tabs.classList.add("comparison-switch");
     const range = ui.node("input");
     range.type = "range"; range.min = "0"; range.max = "100"; range.value = "50";
     range.setAttribute("aria-label", "변경 전 표시 비율");
     const line = ui.node("div", "", "comparison-line");
     const legends = ui.node("div", "", "comparison-legends");
     legends.append(ui.node("span", "변경 전"), ui.node("span", "변경 후"));
-    function split() {
-      viewport.style.setProperty("--split", range.value + "%");
-      range.setAttribute("aria-valuetext", "왼쪽 변경 전 " + range.value + "%");
-    }
-    range.oninput = split;
-    function drag(event) {
-      const box = viewport.getBoundingClientRect();
-      range.value = String(Math.round(100 * (event.clientX - box.left) / box.width));
-      split();
-    }
-    line.onpointerdown = event => {
-      if (event.button !== 0) return;
-      line.setPointerCapture(event.pointerId);
-      drag(event);
-    };
-    line.onpointermove = event => { if (line.hasPointerCapture(event.pointerId)) drag(event); };
-    split();
+    bindComparisonSplit(viewport,range,line,"변경 전");
     let mode = "after";
     function align(source, dest) {
       const from = source.contentDocument, to = dest.contentDocument;
@@ -140,12 +126,6 @@ export function createHtmlReview(ctx, ui) {
       viewport.dataset.mode = mode;
       range.hidden = line.hidden = legends.hidden = mode !== "split";
       before.inert = mode === "after"; after.inert = mode === "before";
-      for (const button of tabs.children) button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
-    }
-    for (const [key, label] of [["before","변경 전"],["split","겹쳐 보기"],["after","변경 후"]]) {
-      const button = ui.button(label, () => choose(key));
-      button.dataset.mode = key;
-      tabs.append(button);
     }
     bar.append(tabs, range);
     viewport.append(after, before, legends, line);
@@ -156,10 +136,15 @@ export function createHtmlReview(ctx, ui) {
   }
   return {
     call, preview, compare, matching, selectedTarget,
+    selectionNodes() {
+      const primary = ctx.selected();
+      return primary ? [primary, ...(ctx.selectedElements?.() || []).filter(n => n !== primary)] : [];
+    },
+    elementName: ctx.label,
     selectionLabel(group = false) {
       const nodes = group && ctx.selectedElements?.();
       if (nodes?.length > 1) return nodes.length + "개 요소 · " + nodes.map(ctx.label).join(", ");
       const el = ctx.selected(); return el?.isConnected ? ctx.label(el) : ""; },
-    reveal(el, others = []) { ctx.select(el); for (const node of others) ctx.select(node, false, {ctrlKey:true}); el.scrollIntoView({ block: "nearest" }); },
+    reveal(el, others = []) { ctx.setSelection([...new Set(others.filter(node => node !== el)), el]); el.scrollIntoView({ block: "nearest" }); },
   };
 }

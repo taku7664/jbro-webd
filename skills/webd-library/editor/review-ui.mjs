@@ -1,4 +1,10 @@
+import { composer } from "./studio-controls.mjs";
 import { iconSvg } from "./icons.mjs";
+
+export function versionLabel(version) {
+  const parts = /^(\d{4}-\d{2}-\d{2})T(\d{2})(\d{2})(\d{2})([+-]?)(\d{2})(\d{2})(?:-(\d+))?\.html$/.exec(version);
+  return parts ? parts[1] + " " + parts[2] + ":" + parts[3] + ":" + parts[4] + (parts[8] ? " · " + parts[8] : "") : version;
+}
 
 // 공유 컨트롤은 패널의 문서에서 생성한다. 여러 편집기를 같은 문서에 마운트할 수 있다.
 export function reviewControls(root, prefix = "review-" + crypto.randomUUID() + "-") {
@@ -26,7 +32,7 @@ export function reviewControls(root, prefix = "review-" + crypto.randomUUID() + 
     return el;
   }
   function field(tag, label) {
-    const el = node(tag, "", "ui-field");
+    const el = node(tag, "", tag === "textarea" ? "ui-input" : tag === "select" ? "ui-select" : "ui-field");
     el.setAttribute("aria-label", label);
     return el;
   }
@@ -40,9 +46,9 @@ export function reviewControls(root, prefix = "review-" + crypto.randomUUID() + 
     return el;
   }
   let current;
-  function modal({ name, title, content, choices, input, wide = false }) {
+  function modal({ name, title, content, choices, input, composerTarget, onSubmit, wide = false }) {
     if (current) return Promise.resolve(null);
-    const dialog = named(node("dialog", "", "review-dialog"), name);
+    const dialog = named(node("dialog", "", "ui-dialog review-dialog"), name);
     current = dialog;
     const heading = named(node("h2", title), name + "-title");
     dialog.setAttribute("aria-labelledby", heading.id);
@@ -69,7 +75,42 @@ export function reviewControls(root, prefix = "review-" + crypto.randomUUID() + 
     if (wide) dialog.classList.add("review-preview");
     form.append(heading);
     if (content) form.append(content);
-    if (input) form.append(input);
+    if (input && composerTarget) {
+      const send = actions.querySelector('button:not([value="cancel"])');
+      send.setAttribute("aria-label", send.textContent); send.dataset.tip = send.textContent;
+      composerTarget.disabled = true;
+      form.append(composer(input,composerTarget,send));
+    } else if (input) form.append(input);
+    if (onSubmit) {
+      const error = node("p", "", "review-send-error");
+      error.setAttribute("role", "alert");
+      error.hidden = true;
+      form.append(error);
+      let sending = false;
+      dialog.addEventListener("cancel", event => { if (sending) event.preventDefault(); });
+      form.onsubmit = async event => {
+        if (!sending && event.submitter?.value === "cancel") return;
+        event.preventDefault();
+        if (sending || !input.value.trim()) return;
+        sending = true;
+        error.hidden = true;
+        input.readOnly = true;
+        const controls = Array.from(form.querySelectorAll('button[type="submit"]'));
+        controls.forEach(control => control.disabled = true);
+        try {
+          await onSubmit(input.value.trim());
+          dialog.close("request");
+        } catch (cause) {
+          error.textContent = cause.message;
+          error.hidden = false;
+          input.focus();
+        } finally {
+          sending = false;
+          input.readOnly = false;
+          controls.forEach(control => control.disabled = false);
+        }
+      };
+    }
     form.append(actions);
     dialog.append(form);
     root.append(dialog);

@@ -3,7 +3,7 @@
 //
 // 라이브러리 폴더(기본 ~/.webd/library, 바꾸려면 --lib 또는 WEBD_LIBRARY):
 //   <id>/component.html     단독으로 열리는 HTML (프리셋 + 필요한 CSS·토큰)
-//   <id>/meta.json          이름, 종류(kind), 가상 폴더(folder), 분류, 태그, 저장·수정 시각, 출처, 원래 배경색(background) 등
+//   <id>/meta.json          이름, 종류(kind), 가상 폴더(folder), 분류, 태그, 저장·수정 시각, 출처, 원본 배경색(background) 등
 //   <id>/history/*.html     덮어쓰기 전 버전
 //   .folders.json           사용자가 만든 가상 폴더 목록(빈 폴더 포함). 실제 <id>/ 폴더는 옮기지 않는다(folders.mjs)
 //   .trash/                 remove로 옮긴 항목 (바로 지우지 않음)
@@ -112,7 +112,7 @@ ${html.trim()}
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
 
-// ---------- 원래 배경색 ----------
+// ---------- 원본 배경색 ----------
 
 /**
  * 문서의 원래 페이지 배경(body, 없으면 html·:root)을 찾는다.
@@ -690,7 +690,7 @@ export function runCli(args) {
         return undefined;
       }
       default:
-        console.error("명령: save [--mode new|overwrite] | theme list/show/set | guidelines show/set/photo/pin/note/remove/example/restore <id> | comments targets/list/show/add/apply/request/rebind/close <id> | versions list/show/delete/prune <id> | list | move | folder | show | remove | index | path | open | edit | atlas");
+        console.error("명령: save [--mode new|overwrite] | theme list/show/set | guidelines show/set/photo/pin/note/remove/example/restore <id> | comments targets/list/show/add/apply/request/rebind/close/reopen <id> | versions list/show/delete/prune <id> | list | move | folder | show | remove | index | path | open | edit | atlas");
         return 1;
     }
   } catch (e) {
