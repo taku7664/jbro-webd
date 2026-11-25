@@ -877,8 +877,14 @@ initTooltips();
 
   // ---------- 묶음 시트(오른쪽 서랍, 라이브러리 서버에서만) ----------
   const picked = [];   // 시트에 들어갈 순서
-  let editingAtlas = null;
+  let editingAtlas = null, drawerGeneration = 0, inputRevision = 0;
+  function invalidatePreview() {
+    inputRevision++;
+    const out = $("atlas-out");
+    if (out.childElementCount) out.replaceChildren(el("button", { type:"button", class:"ui-control", onclick: () => $("atlas-preview").click() }, "미리보기 갱신"));
+  }
   function atlasCount() {
+    invalidatePreview();
     if (!$("atlas-count")) return;
     $("atlas-count").textContent = picked.length + "개";
     const ul = $("atlas-members"); ul.replaceChildren();
@@ -889,18 +895,31 @@ initTooltips();
   function openDrawer(ids, name, settings) {
     if (!$("atlas")) return;
     picked.splice(0, picked.length, ...ids.filter((id) => DATA.some((d) => d.id === id)));
+    drawerGeneration++;
     editingAtlas = settings?.name ?? null;
     const base = atlasFileName(name || "묶음");
     let next = base, suffix = 2;
     while (!settings && atlases.some(a => a.name.toLowerCase() === next.toLowerCase())) next = base.slice(0, 75) + "-" + suffix++;
     $("atlas-name").value = next;
-    if (settings) { $("atlas-max").value = String(settings.maxSize); $("atlas-pot").checked = Boolean(settings.pot); $("atlas-trim").checked = settings.trim !== false; }
+    settings ||= { maxSize:2048, pot:false, trim:true };
+    busy(false);
+    $("atlas-max").value = String(settings.maxSize);
+    $("atlas-pot").checked = Boolean(settings.pot);
+    $("atlas-trim").checked = settings.trim !== false;
     $("atlas-out").replaceChildren();
     $("atlas").hidden = false; document.body.classList.add("drawer-open");
     atlasCount(); syncSel();
     $("atlas-name").focus();
   }
-  function closeDrawer() { if (!$("atlas") || $("atlas").hidden) return false; $("atlas").hidden = true; document.body.classList.remove("drawer-open"); picked.length = 0; syncSel(); return true; }
+  function closeDrawer() {
+    if (!$("atlas") || $("atlas").hidden) return false;
+    drawerGeneration++;
+    $("atlas").hidden = true;
+    document.body.classList.remove("drawer-open");
+    picked.length = 0;
+    syncSel();
+    return true;
+  }
   function makeSheet() {
     let ids = DATA.filter((d) => selected.has(d.id)).map((d) => d.id);
     let name = "묶음";
@@ -948,27 +967,42 @@ initTooltips();
   async function atlasRun(kind) {
     const body = atlasBody();
     if (!picked.length) { toast("시트에 넣을 프리셋이 없습니다. 카드를 고르고 ‘선택 추가’를 누르세요."); return; }
+    const generation = drawerGeneration, revision = inputRevision;
+    const current = () => generation === drawerGeneration && revision === inputRevision;
     busy(true, kind === "save" ? "저장 중" : "렌더 중\\n컴포넌트 " + picked.length + "개 · 상태·프레임이 많으면 수십 초 걸립니다.");
     try {
-      if (kind === "preview") { showResult(await atlasCall(atlasUrl(body.name) + "/export", { atlas: body, write: false }), false, body.name); return; }
+      if (kind === "preview") {
+        const result = await atlasCall(atlasUrl(body.name) + "/export", { atlas:body, write:false });
+        if (current()) showResult(result, false, body.name);
+        return;
+      }
       let saved;
       try {
         saved = await atlasCall(atlasUrl(body.name), { atlas:body, createOnly:editingAtlas !== body.name });
       } catch (e) {
         if (e.status !== 409) throw e;
+        if (!current()) return;
         if (!confirm(e.message + " 덮어쓸까요?")) { $("atlas-out").replaceChildren(); return; }
         saved = await atlasCall(atlasUrl(body.name), { atlas:body });
       }
-      editingAtlas = saved.atlas.name;
-      $("atlas-name").value = saved.atlas.name;
-      saved.warnings.forEach((w) => toast(w));
-      if (kind === "save") $("atlas-out").replaceChildren(el("p", { text: "묶음 “" + saved.atlas.name + "”을 저장했습니다(" + saved.atlas.members.length + "개)." }));
-      else showResult(await atlasCall(atlasUrl(saved.atlas.name) + "/export", { write: true }), true, saved.atlas.name);
-      loadAtlases();
-    } catch (e) { $("atlas-out").replaceChildren(el("p", { text: "실패: " + e.message })); }
-    finally { busy(false); }
+      if (current()) {
+        editingAtlas = saved.atlas.name;
+        $("atlas-name").value = editingAtlas;
+        saved.warnings.forEach(w => toast(w));
+      }
+      if (kind === "save") {
+        if (current()) $("atlas-out").replaceChildren(el("p", { text: "묶음 “" + saved.atlas.name + "”을 저장했습니다(" + saved.atlas.members.length + "개)." }));
+      } else {
+        const result = await atlasCall(atlasUrl(saved.atlas.name) + "/export", { write:true, atlas:saved.atlas });
+        if (current()) showResult(result, true, saved.atlas.name);
+      }
+      await loadAtlases();
+    } catch (e) { if (current()) $("atlas-out").replaceChildren(el("p", { text:"실패: " + e.message })); }
+    finally { if (generation === drawerGeneration) busy(false); }
   }
   if (SERVER && $("atlas")) {
+    $("atlas-name").addEventListener("input", invalidatePreview);
+    for (const id of ["atlas-max","atlas-pot","atlas-trim"]) $(id).addEventListener("change", invalidatePreview);
     $("atlas-save").addEventListener("click", () => atlasRun("save"));
     $("atlas-preview").addEventListener("click", () => atlasRun("preview"));
     $("atlas-export").addEventListener("click", () => atlasRun("export"));
