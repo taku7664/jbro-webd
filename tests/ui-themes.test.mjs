@@ -72,6 +72,23 @@ test("목록과 편집기에서 8종 미리보기·취소·공유, 모바일과 
   await metrics(1280, 800);
   await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
   await navigate(server.url);
+  const checkMenuKeys = () => page.evaluate(() => {
+    const menu = document.querySelector('.mb-menu');
+    const items = [...menu.querySelectorAll('.mb-item:not(:disabled)')];
+    if (!items.length || !menu.contains(document.activeElement)) return false;
+    for (const [key, target] of [["End", items.at(-1)], ["Home", items[0]]]) {
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key, bubbles:true, cancelable:true}));
+      if (document.activeElement !== target) return false;
+    }
+    document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", bubbles:true}));
+    return !menu.isConnected;
+  });
+  await page.evaluate(() => {
+    document.querySelector(".card-more").click();
+    [...document.querySelectorAll(".detail-actions button")].find(b => b.textContent === "폴더로 옮기기").click();
+  });
+  assert.equal(await checkMenuKeys(), true);
+  assert.equal(await page.evaluate(() => document.activeElement.matches(".card-more")), true);
   await open();
   const backgrounds = new Set();
   for (const theme of UI_THEMES) {
@@ -88,13 +105,25 @@ test("목록과 편집기에서 8종 미리보기·취소·공유, 모바일과 
   await wait(() => document.documentElement.dataset.uiTheme === "system");
   await open(); await select("midnight"); await screenshot("gallery"); await submit();
   assert.equal(cli("show").theme, "midnight");
+  const buttonStyle = selector => page.evaluate(sel => {
+    const style = getComputedStyle(document.querySelector(sel));
+    return ["min-height","border-radius","padding","gap","font-size","color","background-color"]
+      .map(property => style.getPropertyValue(property));
+  }, selector);
+  const galleryPrimary = await buttonStyle("#atlas-export");
   await navigate(server.editUrl("sample"));
   await wait(() => document.querySelector("#frame")?.contentDocument?.querySelector("button"));
   assert.equal(await page.evaluate(() => document.documentElement.dataset.uiTheme), "midnight");
+  assert.deepEqual(await buttonStyle("#save"), galleryPrimary, "목록과 편집기의 주요 버튼 규격과 테마");
   const previewColor = () => page.evaluate(() => {
     const doc = document.querySelector("#frame").contentDocument;
     return doc.defaultView.getComputedStyle(doc.querySelector("button")).color;
   });
+  await page.evaluate(() => {
+    const pick = document.querySelector(".tree-item .tree-pick");
+    pick.parentElement.dispatchEvent(new MouseEvent("contextmenu",{bubbles:true, clientX:40,clientY:140}));
+  });
+  assert.equal(await checkMenuKeys(), true);
   const before = await previewColor();
   if (!process.env.THEME_EXAMPLE) assert.equal(before, "rgb(18, 52, 86)");
   await open(); await select("sage"); await submit();

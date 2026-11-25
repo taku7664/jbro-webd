@@ -19,8 +19,7 @@ export function bodyRange(html) {
  * <body> 안쪽을 inner로 바꾼다. 나머지 글자는 그대로.
  * 앞뒤 공백은 원문 것을 지킨다(브라우저는 </body> 뒤 줄바꿈을 body 안으로 옮겨 읽어서, 그대로 쓰면 빈 줄이 늘어난다).
  */
-export function replaceBody(html, inner) {
-  const r = bodyRange(html);
+export function replaceBody(html, inner, r = bodyRange(html)) {
   if (!r) throw new Error("<body>를 하나로 찾지 못해 구조 변경을 저장할 수 없습니다.");
   const s = String(html), old = s.slice(r.start, r.end);
   const lead = /^\s*/.exec(old)[0], trail = /\s*$/.exec(old)[0];

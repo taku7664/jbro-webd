@@ -152,7 +152,8 @@ export function tokenInfo(t) {
     }
     if (A[t.name] && (t.value === "true" || t.name === "aria-current")) return { id: `[${t.name}=${t.value}]`, label: A[t.name][0], key: A[t.name][1] };
     const short = t.name.replace(/^(aria|data)-/, "");
-    return { id: `[${t.name}=${t.value}]`, label: `${short}: ${t.value}`, key: `${short}-${t.value}` };
+    const scheme = t.name === "data-studio-scheme" && ({dark:"다크", light:"라이트"})[t.value];
+    return { id: `[${t.name}=${t.value}]`, label: scheme || `${short}: ${t.value}`, key: `${short}-${t.value}` };
   }
   const name = t.name;
   const bem = /--(.+)$/.exec(name);
