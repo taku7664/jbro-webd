@@ -59,7 +59,7 @@ description: 웹·게임 UI를 만들거나 다시 디자인하거나 비평·�
 | 맥락 | 대상·목표·화면 모드·화면 구조, `PRODUCT.md` | `reference/context.md`, `reference/modes.md`, `reference/structure.md` (흐릿하면 `ops/shape.md`) |
 | 방향 | 4축과 시그니처를 정해 `DESIGN.md` 잠금. 레퍼런스에서 스타일을 빌리고 색은 프로젝트에서 정함 | `reference/direction.md`, `taste/web.md` 또는 `taste/game.md` |
 | 화면 배치 검토 | 핵심 과업 하나와 실제 콘텐츠로 화면 전체를 확인. 기본은 한 안이며, 사용자 선택이 필요한 배치 결정만 두 안으로 비교 | `reference/build.md` |
-| 컴포넌트 목록 | 화면을 구성하는 컴포넌트와 각 컴포넌트의 기본·선택·비활성·빈·오류 상태를 정함 | `reference/build.md` |
+| 컴포넌트 목록 | 각 조작의 역할·사용처를 확인하고 기존 부품 재사용, 공용 부품 제작, 화면 전용 구현을 결정 | `reference/build.md`, `reference/foundations/design-systems.md` |
 | 컴포넌트 하나씩 제작·확정 | 같은 크기의 레퍼런스 옆에서 반경·간격·글자 크기와 굵기·선·선택 효과를 맞춤. 정적 검사·렌더·비평으로 문제를 거르고 라이브러리 편집기에서 사용자와 확인 | `reference/build.md`, `reference/verify.md`, `webd-library` 스킬 |
 | 화면 조립·검토 | 사용자가 확정한 컴포넌트만 조립. 통합 상태와 조작을 다시 거르고 화면 전체를 사용자에게 확인받음 | `reference/verify.md` |
 
@@ -87,6 +87,8 @@ description: 웹·게임 UI를 만들거나 다시 디자인하거나 비평·�
 | 아키타입·미학 계열·리믹스·register | `reference/archetypes.md` |
 
 ## 요청별 진입점
+
+- **기존 화면에 UI를 추가하거나 고칠 때**도 구현 전에 [공용 UI 판단](reference/foundations/design-systems.md#공용-ui-판단)을 적용합니다. 제안·검토 요청이면 판단과 근거를 제시하고, 제작 요청이면 그 결정을 해당 화면에 적용합니다.
 
 - **게임 UI**(메뉴, HUD, 인벤토리, 스킬 트리, 캐릭터 화면 등): Play 모드(`reference/modes.md`), `taste/game.md`, `reference/surfaces/game.md`. 결과는 HTML/CSS 시안, 16:9, 키보드·패드 조작.
 - **새 화면·새 프로젝트**: 새 작업 흐름. `PRODUCT.md`가 있으면 읽고 맥락 단계를 건너뜀.

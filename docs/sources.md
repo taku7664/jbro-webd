@@ -2,6 +2,17 @@
 
 WebD는 아래 자료의 **구조와 판단 기준**을 참고해 우리 말로 새로 썼습니다. 문장을 그대로 옮기지 않았습니다. 확인 시점과 커밋은 표에 적었습니다.
 
+## 공용 UI와 작업 화면 설계
+
+| 1차 자료 | 검토한 내용과 적용 범위 |
+|---|---|
+| [Lamine & Cheng, Understanding and Supporting the Design Systems Practice](https://arxiv.org/pdf/2205.10713) | 디자인 시스템 이슈 분석과 실무자 인터뷰에서 부품의 동작과 제품 사용처에서 공용 부품을 도출하는 과정을 검토했다. 공용화 후보를 실제·확정 사용처와 대조하는 기준에 반영했다. |
+| [GOV.UK Design System, Contribution criteria](https://design-system.service.gov.uk/community/contribution-criteria/) | 기존 부품과의 중복, 구체적인 수요, 여러 맥락의 사용성을 확인하는 실무 기준을 재사용 판단과 사용처 검증에 반영했다. |
+| [W3C WAI, Developing a Keyboard Interface](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/) | 키보드 포커스와 선택의 구분, 복합 위젯 안에서의 이동과 포커스 유지 원칙을 상태 검증에 반영했다. |
+| [McDougall & Isherwood, What’s in a name?](https://doi.org/10.3758/BRM.41.2.325) | 아이콘 식별 학습에서 도상과 기능의 의미상 거리 및 친숙도가 미친 영향을 검토했다. 아이콘과 라벨을 고르는 기준에 반영했다. |
+| [Tuch 외, The role of visual complexity and prototypicality regarding first impression of websites](https://research.google/pubs/the-role-of-visual-complexity-and-prototypicality-regarding-first-impression-of-websites-working-towards-understanding-aesthetic-judgments/) | 웹 첫인상의 미적 평가에서 시각적 복잡도와 익숙한 구조가 미친 영향을 검토했다. 전체 화면의 정보량과 위계를 검토하는 참고 근거로 쓴다. 편집 작업의 성공률이나 최적 배치를 측정한 연구는 아니다. |
+| [Gleicher 외, Visual Comparison for Information Visualization](https://graphics.cs.wisc.edu/Papers/2011/GAWJHR11/paper.pdf) | 나란히 보기, 겹치기, 차이 자체를 표시하는 비교 방식의 분류를 화면 비교 과업에 응용했다. |
+
 ## 자료별로 가져온 것
 
 WebD 스튜디오의 썸네일 호버는 켄 번즈 효과에서 시작 구도와 끝 구도를 달리하는 방식을 참고했다. 1초 대기, 확대율과 이동 거리는 목록에서 카드를 비교하는 상황에 맞춰 정했다. [Apple iMovie 사용 설명서](https://support.apple.com/en-ph/guide/imovie/movc6e02f503/mac)
