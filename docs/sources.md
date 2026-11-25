@@ -42,3 +42,17 @@ WebD 스튜디오의 썸네일 호버는 켄 번즈 효과에서 시작 구도�
 ### 플러그인 설치 형식 (2026-11-12)
 
 - [OpenAI Developers, Package your plugin](https://developers.openai.com/plugins/build/plugins): Codex용 `plugin.json`의 스킬 자동 발견 방식, 저장소 `.agents/plugins/marketplace.json` 위치, 저장소 루트 기준 `source.path`, 로컬 마켓플레이스 설치 명령을 확인했다. 적용: `.agents/plugin.json`, `.agents/plugins/marketplace.json`, README 설치 안내. 코드나 문구를 복제하지 않았다.
+
+### 편집기 작업 공간 검토 (2026-11-25)
+
+- [Unity Editor 작업 공간](https://docs.unity3d.com/Manual/CustomizingYourWorkspace.html)에서 탭 이동, 도킹 위치 미리보기, 레이아웃 복원을 확인했다. WebD 도킹의 비교 기준으로 검토했다.
+- [Dockview](https://dockview.dev/)의 JavaScript 지원, 탭 그룹과 패널 분할·분리 기능을 확인했다. 도킹 라이브러리 후보로만 검토했다.
+
+### JBRO 모노그램의 선 방향 검토 (2026-11-25)
+
+- [van der Lans 외, Cross-National Logo Evaluation Analysis (2009)](https://business.columbia.edu/sites/default/files-efs/pubfiles/4563/cross_national_logo.pdf)의 §2에서 로고의 평행선 수와 비례를 별도 조형 요소로 정의한 방식을 참고했다. JBRO 프리셋에서는 J 윗획의 수평 평행선과 리본의 반복 사선을 따로 측정했다. 30°는 기존 시안에 맞춰 선택한 작업 각도다.
+
+### 편집기 전체 화면 배치 (2026-11-25)
+
+- [Adobe Photoshop 작업 영역](https://helpx.adobe.com/photoshop/desktop/get-started/learn-the-basics/workspace-overview.html)의 데스크톱 화면에서 문서 창·도구 옵션·우측 패널의 위치를 비교했다.
+- [Unity와 Unreal Editor 비교 화면](https://dev.epicgames.com/documentation/en-us/unreal-engine/unity-to-unreal-engine-overview)과 [Unreal Editor 인터페이스](https://dev.epicgames.com/documentation/en-us/unreal-engine/unreal-editor-interface)에서 계층과 속성, 뷰포트 조작, 문서 전체 명령의 구분을 확인했다. WebD는 문서 정보는 헤더에, 미리보기 상태와 편집 이력은 캔버스 상단 한 줄에, 선택·보기는 무대 안에 배치했다. 편집 이력의 오른쪽 정렬은 WebD의 배치 결정이다.
