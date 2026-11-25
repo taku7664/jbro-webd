@@ -24,6 +24,21 @@
   }
 }
 * { box-sizing: border-box; }
+/* 손잡이는 문서 위에 겹쳐 표시해 스크롤 유무와 관계없이 내용 폭을 유지한다. */
+.ui-scroll-thumb { position: fixed; z-index: 999; width: 10px; touch-action: none; user-select: none; }
+.ui-scroll-thumb::before {
+  content: ""; position: absolute; inset: 0 2px; border-radius: 99px;
+  background: color-mix(in srgb, var(--muted) 68%, transparent);
+}
+.ui-scroll-thumb:hover::before { background: var(--muted); }
+.ui-scroll-thumb:active::before { background: var(--accent); }
+@media (forced-colors: none) {
+  .ui-overlay-scroll::-webkit-scrollbar, .ui-overlay-scroll ::-webkit-scrollbar { width: 0; }
+  @supports not selector(::-webkit-scrollbar) {
+    .ui-overlay-scroll, .ui-overlay-scroll * { scrollbar-width: none; }
+  }
+}
+@media (forced-colors: active) { .ui-scroll-thumb { display: none; } }
 body { background: var(--bg); color: var(--text); font-family: var(--font); word-break: keep-all; }
 ::selection { background: var(--accent); color: var(--on-accent); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -33,10 +48,43 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .ui-meta { margin: 3px 0 0; color: var(--chrome-muted); font-size: 11px; }
 .ui-surface { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 .ui-checkerboard { background: conic-gradient(var(--checker-a) 25%, var(--checker-b) 0 50%, var(--checker-a) 0 75%, var(--checker-b) 0) 0 0 / 20px 20px; }
-.ui-control { border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--text); cursor: pointer; }
+/* 텍스트 액션의 공용 크기와 간격. 기본·주요 버튼과 링크에 같이 적용한다. */
+:where(button,a):is(.ui-control,.ui-primary) {
+  display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box;
+  min-height:32px; gap:6px; padding:5px 10px; font:600 12px/1.4 var(--font);
+  text-decoration:none; border:1px solid transparent; border-radius:5px; cursor:pointer;
+}
+:is(.ui-control,.ui-primary,.ui-icon-button)[hidden] { display:none; }
+.ui-control { border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); cursor: pointer; }
 .ui-field { padding: 6px 8px; font: inherit; color: var(--text); background: var(--code-bg); border: 1px solid var(--chrome-control-line); border-radius: 4px; }
-.ui-control:disabled { opacity: .55; cursor: default; }
-.ui-control:not(:disabled):hover { border-color: var(--muted); }
+/* 글 · 코드 · 숫자 입력과, 도구를 함께 담는 복합 입력의 공통 표면 */
+.ui-input, .ui-input-group {
+  --input-fill: color-mix(in srgb, var(--code-bg) 82%, var(--bg));
+  --input-edge: color-mix(in srgb, var(--line) 78%, var(--muted));
+  border:1px solid var(--input-edge); border-radius:6px;
+  background:var(--input-fill); color:var(--text);
+}
+.ui-input { box-sizing:border-box; min-width:0; padding:6px 9px; font:inherit; caret-color:var(--accent); }
+.ui-input::placeholder { color:var(--muted); opacity:1; }
+.ui-input-quiet { --input-fill:transparent; --input-edge:transparent; }
+@media (hover:hover) {
+  .ui-input:not(:disabled):hover, .ui-input-group:has(.ui-input:not(:disabled):hover) { --input-edge:var(--muted); }
+}
+.ui-input:focus, .ui-input-group:focus-within {
+  --input-fill:var(--code-bg); --input-edge:var(--focus);
+  outline:2px solid color-mix(in srgb,var(--focus) 25%,transparent); outline-offset:1px;
+}
+.ui-input-group .ui-input, .ui-input-group .ui-input:focus { background:transparent; border:0; outline:none; }
+.ui-input:disabled { color:var(--muted); cursor:not-allowed; }
+.ui-input[readonly] { background:var(--bg); }
+@media (forced-colors:active) {
+  .ui-input:focus, .ui-input-group:focus-within { outline-color:Highlight; }
+}
+.ui-primary:disabled, .ui-control:disabled { opacity: .55; cursor: default; }
+.ui-control.ui-quiet { background:transparent; color:var(--muted); border-color:transparent; }
+.ui-control.ui-quiet:where(:not(:disabled)):hover { color:var(--text); border-color:transparent; }
+.ui-control.ui-chip { min-height:24px; padding:2px 7px; border-radius:999px; font-size:12px; font-weight:500; }
+.ui-control:where(:not(.ui-primary, :disabled, [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [aria-expanded="true"])):hover { background:color-mix(in srgb,var(--text) 7%,var(--panel)); border-color:var(--muted); }
 .ui-chrome-control { border: 1px solid var(--chrome-control-line); border-radius: 5px; background: var(--chrome-control); color: var(--chrome-text); cursor: pointer; }
 .ui-chrome-control:not(:disabled):hover { border-color: var(--chrome-control-hover-line); background: var(--chrome-control-hover); }
 .ui-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; }
@@ -44,10 +92,135 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* 아이콘(icons.mjs)과 툴팁(tooltip.mjs): 설명은 화면에 늘어놓지 않고 툴팁으로만 */
 .ic { display: inline-flex; flex: 0 0 auto; line-height: 0; }
 .ic svg { display: block; }
-.ui-tip { position: fixed; z-index: 1000; max-width: 300px; padding: 8px 11px 9px; border-radius: 6px; pointer-events: none;
+.ui-tip { position: fixed; z-index: 1000; max-width:min(300px, calc(100vw - 16px)); overflow-wrap:anywhere; padding:4px 8px; border-radius: 6px; pointer-events: none;
           background: var(--text); color: var(--panel); font: 12px/1.5 var(--font); white-space: pre-line; word-break: keep-all;
           box-shadow: 0 6px 20px rgba(0,0,0,.22), 0 1px 3px rgba(0,0,0,.18); }
-.ui-tip[hidden] { display: none; }
+.ui-tip[hidden] { display:none; opacity:0; }
+@media (prefers-reduced-motion:no-preference) {
+  .ui-tip { transition:opacity 120ms ease-out, display 120ms allow-discrete; }
+  .ui-tip[hidden] { transition-duration:90ms; }
+  @starting-style { .ui-tip:not([hidden]) { opacity:0; } }
+}
 .ui-tip strong { display: block; font-weight: 700; }
 .ui-tip span { display: block; margin-top: 2px; opacity: .82; }
 [data-tip] { -webkit-touch-callout: none; }
+
+.ui-switch {
+  position: relative; display: inline-block; flex: none; width: 24px; height: 14px;
+  border-radius: 8px; background-color: var(--muted);
+}
+.ui-switch::before {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 8px; height: 8px; border-radius: 50%; background-color: var(--panel);
+}
+:is([aria-checked="true"], [aria-pressed="true"]) > .ui-switch { background-color: var(--accent); }
+:is([aria-checked="true"], [aria-pressed="true"]) > .ui-switch::before {
+  transform: translateX(10px); background-color: var(--on-accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ui-switch { transition: background-color 160ms ease-out; }
+  .ui-switch::before { transition: transform 160ms ease-out, background-color 160ms ease-out; }
+}
+
+/* 단일 체크와 레이블이 붙은 선택 항목은 같은 체크 표시를 쓴다. */
+.ui-checkbox, .ui-check-mark {
+  appearance:none; display:inline-grid; place-content:center; flex:none; box-sizing:border-box;
+  width:15px; height:15px; margin:0; padding:0; border:1px solid var(--muted); border-radius:4px;
+  color:var(--on-accent); background:var(--panel); vertical-align:middle;
+}
+.ui-checkbox { cursor:pointer; }
+.ui-checkbox:disabled { opacity:.48; cursor:default; }
+.ui-checkbox:checked, .ui-checkbox:indeterminate, [aria-pressed="true"] > .ui-check-mark {
+  background:var(--accent); border-color:var(--accent);
+}
+.ui-checkbox:checked::after, [aria-pressed="true"] > .ui-check-mark::after {
+  content:""; width:7px; height:4px; border-left:2px solid; border-bottom:2px solid; transform:translateY(-1px) rotate(-45deg);
+}
+.ui-checkbox:indeterminate::after { content:""; width:8px; border-top:2px solid; }
+@media (forced-colors:active) {
+  .ui-checkbox { appearance:auto; }
+  .ui-checkbox::after { display:none; }
+  [aria-pressed="true"] > .ui-check-mark { background:Highlight; color:HighlightText; forced-color-adjust:none; }
+}
+.ui-choice {
+  display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:4px 9px;
+  border:1px solid var(--line); border-radius:5px; background:var(--panel); color:var(--muted);
+  font:500 12px/1.3 var(--font); white-space:nowrap; cursor:pointer;
+}
+.ui-choice:where(:not(:disabled)):hover { border-color:var(--muted); }
+.ui-choice:has(> input:checked),
+:root body button:is([aria-pressed="true"],[aria-checked="true"],[aria-selected="true"],[aria-expanded="true"],[aria-current]:not([aria-current="false"])) {
+  background:var(--selected-fill,var(--accent)); border-color:transparent; color:var(--on-accent); font-weight:650;
+}
+.ui-choice:disabled { cursor:default; }
+:root body :is(button, select):focus-visible, .ui-choice:has(> input:focus-visible) {
+  outline:none; box-shadow:inset 0 -2px currentColor;
+}
+@media (forced-colors:active) {
+  button:is([aria-pressed="true"],[aria-checked="true"],[aria-selected="true"],[aria-expanded="true"],[aria-current]:not([aria-current="false"])) { text-decoration:underline; }
+  :root body :is(button, select):focus-visible, .ui-choice:has(> input:focus-visible) {
+    outline:2px solid Highlight; outline-offset:-2px;
+  }
+}
+.ui-choice > input:focus-visible { outline:none; }
+:root body button:is([aria-pressed="true"],[aria-checked="true"],[aria-selected="true"],[aria-expanded="true"],[aria-current]:not([aria-current="false"])) :is(.ic,.mb-ic,.mb-key) { color:inherit; }
+:root body button:active:not(:disabled) { opacity:.78; }
+button[aria-checked="true"] > .ui-switch { background-color:var(--on-accent); }
+button[aria-checked="true"] > .ui-switch::before { background-color:var(--accent); }
+.ui-dialog { margin:auto; box-sizing:border-box; overflow:auto; border:1px solid var(--line); border-radius:10px;
+  color:var(--text); background:var(--panel); box-shadow:0 12px 44px color-mix(in srgb,var(--text) 16%,transparent); }
+.ui-dialog::backdrop { background:rgb(12 16 22 / .45); }
+.ui-select { min-width:0; padding:5px 8px; font:inherit; border:1px solid var(--line); border-radius:5px; color:var(--text); background-color:var(--panel); cursor:pointer; }
+.ui-select:not(:disabled):hover { border-color:var(--muted); }
+.ui-select:disabled { opacity:.55; cursor:default; }
+@supports (appearance:base-select) and selector(::picker(select)) {
+  .ui-select:not([multiple]):not([size]), .ui-select:not([multiple]):not([size])::picker(select) { appearance:base-select; }
+  .ui-select::picker(select) {
+    margin-block:3px; padding:3px; min-inline-size:anchor-size(width); inline-size:max-content;
+    max-inline-size:calc(100vw - 8px); max-block-size:min(320px,60vh); overflow:auto;
+    background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px;
+    box-shadow:0 4px 14px rgb(0 0 0 / .18); font:inherit;
+  }
+  .ui-select::picker-icon { color:var(--muted); }
+  .ui-select option { padding:5px 8px; gap:6px; border-radius:3px; cursor:pointer; background:var(--panel); color:var(--text); }
+  .ui-select option:checked { background:color-mix(in srgb,var(--accent) 18%,var(--panel)); color:var(--text); }
+  .ui-select option:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--accent) 32%,var(--panel)); color:var(--text); }
+  .ui-select option:disabled { color:var(--muted); opacity:.55; cursor:default; }
+}
+.ui-icon-button { display:inline-grid; place-items:center; flex:none; width:32px; height:32px; padding:0;
+  border:1px solid var(--line); border-radius:5px; color:var(--muted); background:var(--panel); cursor:pointer; }
+.ui-icon-button.ui-primary { background:var(--accent); color:var(--on-accent); border-color:transparent; }
+.ui-icon-button.ui-icon-compact { width:28px; height:28px; }
+.ui-icon-button:where(:not(.ui-icon-quiet,.ui-primary)):hover:not(:disabled) { color:var(--text); background:var(--bg); border-color:var(--muted); }
+.ui-icon-button.ui-icon-quiet { --selected-fill:transparent; background:transparent; border:0; }
+.ui-icon-quiet > .ic { display:grid; place-items:center; width:22px; height:22px; border-radius:4px; }
+.ui-icon-quiet > .ic svg { width:var(--ui-icon-size,12px); height:var(--ui-icon-size,12px); }
+.ui-icon-quiet[aria-pressed="true"] > .ic { background:var(--accent); }
+:root body .ui-icon-quiet:focus-visible { box-shadow:inset 0 -2px var(--focus); }
+@media (hover:hover) {
+  .ui-icon-quiet:not(:disabled):not([aria-pressed="true"]):hover > .ic { background:color-mix(in srgb,var(--text) 10%,transparent); }
+}
+@media (pointer:coarse) {
+  .ui-icon-button, .ui-icon-button.ui-icon-compact, .ui-icon-button.ui-icon-quiet { min-width:44px; min-height:44px; }
+  :where(button,a):is(.ui-control,.ui-primary) { min-height:44px; }
+}
+.ui-drag-surface { cursor:grab; touch-action:none; }
+.ui-drag-surface:active:not(:has(button:active)) { cursor:grabbing; }
+.ui-drag-handle { display:grid; place-items:center; align-self:center; flex:0 0 12px; height:22px; color:var(--muted); }
+.ui-drag-handle .ic { opacity:.65; }
+.ui-drag-handle svg { width:12px; height:12px; }
+@media (hover:hover) {
+  .ui-drag-surface:hover:not(:has(button:hover)) { background-color:color-mix(in srgb,var(--text) 8%,var(--bg)); }
+  .ui-drag-surface:hover:not(:has(button:hover)) .ui-drag-handle .ic { opacity:1; }
+}
+.ui-search-input::-webkit-search-cancel-button { -webkit-appearance:none; }
+.ui-search-input:placeholder-shown + .ui-search-clear { display:none; }
+.ui-icon-button:disabled { opacity:.45; cursor:default; }
+.help { width: min(660px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); box-sizing: border-box; padding:18px 20px; }
+.help h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 16px; }
+.help[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.help dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 5px 8px; margin: 0; overflow-y: auto; font-size: 13px; }
+.shortcut-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.help dt, .help dd { margin: 0; } .help dd { display:flex; flex-wrap:wrap; justify-content:flex-end; align-items:center; gap:4px; color:var(--muted); }
+.help kbd { font: 11.5px var(--mono); padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); white-space: nowrap; }
+.help form { margin-top: 12px; text-align: right; }

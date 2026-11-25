@@ -3,6 +3,10 @@
 // 브라우저 기본 title 툴팁보다 빨리(0.25초) 뜨고, 패널 밖으로 넘치지 않게 위치를 맞춘다.
 
 let tip = null, timer = null, owner = null;
+const tipChanges = new MutationObserver(() => {
+  if (owner?.isConnected && owner.getAttribute("data-tip")) show(owner);
+  else hide();
+});
 
 function ensure() {
   if (tip) return tip;
@@ -17,15 +21,21 @@ function ensure() {
 
 function show(target) {
   const text = target.getAttribute("data-tip");
-  if (!text) return;
+  if (!text || !target.isConnected) return;
   const t = ensure();
+  const host = target.closest("dialog[open]") || document.body;
+  if (t.parentElement !== host) host.append(t);
   const [head, ...rest] = text.split("\n");
   t.replaceChildren();
   const h = document.createElement("strong"); h.textContent = head; t.append(h);
   if (rest.length) { const p = document.createElement("span"); p.textContent = rest.join("\n"); t.append(p); }
   t.hidden = false;
   owner = target;
-  target.setAttribute("aria-describedby", "ui-tip");
+  tipChanges.disconnect();
+  tipChanges.observe(target, { attributes: true, attributeFilter: ["data-tip"] });
+  const ids = new Set((target.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean));
+  ids.add(t.id);
+  target.setAttribute("aria-describedby", [...ids].join(" "));
   // 기본은 요소 아래, 화면 아래로 넘치면 위. 가로는 화면 안으로 밀어 넣는다.
   const r = target.getBoundingClientRect(), b = t.getBoundingClientRect();
   const gap = 6, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
@@ -39,7 +49,12 @@ function show(target) {
 
 function hide() {
   clearTimeout(timer);
-  if (owner) owner.removeAttribute("aria-describedby");
+  tipChanges.disconnect();
+  if (owner) {
+    const ids = (owner.getAttribute("aria-describedby") || "").split(/\s+/).filter(id => id && id !== "ui-tip");
+    if (ids.length) owner.setAttribute("aria-describedby", ids.join(" "));
+    else owner.removeAttribute("aria-describedby");
+  }
   owner = null;
   if (tip) tip.hidden = true;
 }
@@ -47,6 +62,7 @@ function hide() {
 export function initTooltips(root = document) {
   const find = (e) => e.target instanceof Element ? e.target.closest("[data-tip]") : null;
   root.addEventListener("pointerover", (e) => {
+    if (e.pointerType === "touch") return;
     const t = find(e);
     if (t === owner) return;
     hide();

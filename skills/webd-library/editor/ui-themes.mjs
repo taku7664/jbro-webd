@@ -43,9 +43,9 @@ export function createThemePicker({ server }) {
     generation++;
     const box = document.createElement("dialog");
     dialog = box;
-    box.className = "ui-theme-picker";
+    box.className = "ui-dialog ui-theme-picker";
     box.setAttribute("aria-labelledby", "ui-theme-title");
-    box.innerHTML = '<form><h2 id="ui-theme-title">화면 테마</h2><label class="theme-auto"><span>시스템 설정 따르기</span><input type="radio" name="theme" value="system"></label><div class="theme-groups"></div><p role="alert" hidden></p><footer><button type="button" class="ui-control">취소</button><button type="submit" class="ui-control ui-primary">적용</button></footer></form>';
+    box.innerHTML = '<form><h2 id="ui-theme-title">화면 테마</h2><label class="theme-auto ui-choice"><span>시스템 설정 따르기</span><input type="radio" name="theme" value="system"></label><div class="theme-groups"></div><p role="alert" hidden></p><footer><button type="button" class="ui-control">취소</button><button type="submit" class="ui-control ui-primary">적용</button></footer></form>';
     const form = box.querySelector("form");
     const cancel = form.querySelector('[type="button"]');
     const message = form.querySelector('[role="alert"]');
@@ -56,7 +56,7 @@ export function createThemePicker({ server }) {
       group.append(legend);
       for (const theme of UI_THEMES.filter(theme => theme.scheme === scheme)) {
         const label = document.createElement("label");
-        label.className = "theme-choice";
+        label.className = "theme-choice ui-choice";
         const sample = document.createElement("span");
         sample.className = "theme-sample";
         sample.dataset.uiTheme = theme.id;

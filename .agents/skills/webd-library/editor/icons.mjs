@@ -27,7 +27,9 @@ function side(which) {
 }
 
 const P = {
+  more: [5,12,19].map(x => `<circle cx="${x}" cy="12" r="1.7" fill="currentColor" stroke="none"/>`).join(""),
   comment: '<path d="M4 4h16v12H9l-5 4z"/>',
+  send: `<path d="m3 10 17-7-6 18-3-8-8-3Z"/><path d="m11 13 9-10"/>`,
   history: '<path d="M4 10a8 8 0 1 1 1 7M4 5v5h5m3-3v5l3 2"/>',
   // 자르기
   "slice-none": `<rect x="4" y="4" width="16" height="16" rx="2"/>`,
@@ -63,7 +65,7 @@ const P = {
   "layout-files": `<rect x="8" y="3" width="12" height="14" rx="1.5"/><path d="M5 6.5V19A2 2 0 0 0 7 21H15.5" stroke-opacity=".7"/>`,
   // 상태
   ...stateShapes,
-  "state-base": `<rect x="4" y="7" width="16" height="10" rx="2"/>`,
+  "state-base": `<rect x="4" y="4" width="16" height="16" rx="2"/>`,
   // 출력
   file: `<path d="M14 3H7A2 2 0 0 0 5 5V19A2 2 0 0 0 7 21H17A2 2 0 0 0 19 19V8Z"/><path d="M14 3V8H19"/>`,
   folder: `<path d="M3.5 7A2 2 0 0 1 5.5 5H9.5L11.5 7.5H18.5A2 2 0 0 1 20.5 9.5V17A2 2 0 0 1 18.5 19H5.5A2 2 0 0 1 3.5 17Z"/>`,
@@ -78,6 +80,14 @@ const P = {
   "sec-result": `<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.75"/><path d="M20.5 16L15.5 11L6 19.5"/>`,
   // 결과 칸
   stretch: `<path d="M14 4H20V10M10 20H4V14M20 4L13 11M4 20L11 13"/>`,
+  "theme": `<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none"/>`,
+  "zoom-out": `<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M8.5 11h5"/>`,
+  "cut": `<circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M8 15 18 4M16 15 6 4"/>`,
+  "copy": `<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/>`,
+  "paste": `<path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="8" y="3" width="8" height="4" rx="1.5"/>`,
+  "paste-child": `<path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="8" y="3" width="8" height="4" rx="1.5"/><path d="M9 10v5h7m-3-3 3 3-3 3"/>`,
+  "duplicate": `<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4H5a2 2 0 0 0-2 2v10h2m6-2h7m-3.5-3.5v7"/>`,
+  "wrap-parent": `<rect x="3" y="4" width="18" height="16" rx="2"/><rect x="8" y="9" width="8" height="6" rx="1"/>`,
   zoom: `<circle cx="11" cy="11" r="6.5"/><path d="M16 16L20.5 20.5M8.5 11H13.5M11 8.5V13.5"/>`,
   spinner: `<path d="M12 3.5A8.5 8.5 0 1 1 3.5 12" />`,
   dot: `<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>`,
@@ -105,6 +115,7 @@ const P = {
   text: `<path d="M5 6V4.5H19V6M12 4.5V19.5M9 19.5H15"/>`,
   lock: `<rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7.5A4 4 0 0 1 16 7.5V10.5"/>`,
   // ---------- 목록 ----------
+  filter: `<path d="M3 4h18l-7 8v6l-4 2v-8z"/>`,
   search: `<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/>`,
   tag: `<path d="M3.5 12.5V4.5A1 1 0 0 1 4.5 3.5H12.5L20.5 11.5L11.5 20.5Z"/><circle cx="8" cy="8" r="1.5" fill="currentColor" stroke="none"/>`,
   calendar: `<rect x="3.5" y="5" width="17" height="15.5" rx="1.5"/><path d="M3.5 10H20.5M8 3V7M16 3V7"/>`,
