@@ -148,6 +148,25 @@ export function comments(dir, action, input = {}, commit) {
     if (input.order !== "asc") list.reverse();
     return { hash, threads: list.map(thread => summary(thread)) };
   }
+  if (action === "close-selected") {
+    if (!Array.isArray(input.threads) || !input.threads.length) fail("닫을 코멘트를 선택하세요.");
+    const byId = new Map(threads.map(t => [t.id, t]));
+    const selected = new Set();
+    for (const item of input.threads) {
+      const thread = byId.get(item?.id);
+      if (!thread || thread.state === "closed" || thread.revision !== item.revision)
+        fail("선택한 코멘트가 변경되었습니다. 다시 확인하세요.", 409);
+      selected.add(thread);
+    }
+    const now = new Date().toISOString();
+    for (const thread of selected) {
+      thread.state = "closed";
+      thread.revision++;
+      thread.updated = now;
+    }
+    writeAtomic(path, JSON.stringify(threads));
+    return { count:selected.size };
+  }
   const t = threads.find(t => t.id === input.thread);
   if (action !== "add" && !t) fail("코멘트를 찾지 못했습니다.", 404);
   function editingHtml() {

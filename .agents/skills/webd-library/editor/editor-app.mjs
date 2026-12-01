@@ -26,6 +26,7 @@ import { createHtmlReview } from "./html-review.mjs";
 import { reviewControls } from "./review-ui.mjs";
 import { createGuidelinesPanel } from "./guidelines-panel.mjs";
 import { createReviewPanel } from "./review-panel.mjs";
+import { createCommentMarquee } from "./comment-marquee.mjs";
 
 const $ = (id) => document.getElementById(id);
 /** 로컬 시간대 오프셋을 붙인 ISO 문자열(library.mjs의 localIso와 같은 형식) */
@@ -334,6 +335,7 @@ let zoomControl;
 const ZMIN = 0.1, ZMAX = 16;
 const canvasSize = () => ({ w: $("canvas").offsetWidth, h: $("canvas").offsetHeight });
 function applyView() {
+  needDraw = true;
   // 캔버스를 무대 밖으로 완전히 내보내지 않는다: 어느 쪽이든 가장자리 KEEP px은 늘 보이게
   const st0 = $("stage"), { w: cw, h: ch } = canvasSize();
   if (st0.clientWidth && cw) {
@@ -483,7 +485,7 @@ function setPick(on) {
   bar.setAttribute("role", "group");
   bar.setAttribute("aria-label", "캔버스 조작");
   const group = segments("캔버스 모드", [
-    ["pick","선택","pick","선택 모드 (V)\n클릭으로 요소를 고릅니다."],
+    ["pick","선택","pick","선택 모드 (V)\n클릭으로 요소를 고릅니다. 코멘트 패널을 열고 끌면 마커를 선택합니다."],
     ["view","보기","eye","보기 모드 (V)\n컴포넌트를 직접 조작합니다."],
   ], S.pick ? "pick" : "view", mode => setPick(mode === "pick"));
   const sp = document.createElement("button"); sp.type = "button"; sp.className = "ui-icon-button ui-icon-quiet ui-icon-compact"; sp.dataset.spacing = "1";
@@ -539,7 +541,10 @@ function canvasMenu(e, target, fromDoc) {
 (function setupStage() {
   const st = $("stage");
   st.addEventListener("wheel", (e) => onWheel(e, false), { passive: false });
-  st.addEventListener("pointerdown", (e) => { if (panStart(e, false)) st.setPointerCapture(e.pointerId); });
+  st.addEventListener("pointerdown", (e) => {
+    if (panStart(e, false)) st.setPointerCapture(e.pointerId);
+    else marquee.start(e);
+  });
   st.addEventListener("pointermove", (e) => panMove(e, false));
   st.addEventListener("pointerup", panEnd);
   st.addEventListener("pointercancel", panEnd);
@@ -552,6 +557,7 @@ function canvasMenu(e, target, fromDoc) {
 })();
 
 $("frame").addEventListener("load", () => {
+  marquee.cancel();
   previewInput?.dispose();
   win = $("frame").contentWindow; doc = $("frame").contentDocument;
   if (!doc) { banner("미리보기 문서에 접근하지 못했습니다."); return; }
@@ -565,7 +571,12 @@ $("frame").addEventListener("load", () => {
   applyStyles();
   // 캔버스 입력: 미리보기 안에서도 오른쪽 끌기 = 이동, 오른쪽 클릭 = 메뉴, 휠 = 확대·축소
   doc.addEventListener("wheel", (e) => onWheel(e, true), { passive: false, capture: true });
-  doc.addEventListener("pointerdown", (e) => { if (panStart(e, true)) { try { doc.documentElement.setPointerCapture(e.pointerId); } catch {} if (e.button !== 2) e.stopPropagation(); } }, true);
+  doc.addEventListener("pointerdown", (e) => {
+    if (panStart(e, true)) {
+      try { doc.documentElement.setPointerCapture(e.pointerId); } catch {}
+      if (e.button !== 2) e.stopPropagation();
+    } else marquee.start(e);
+  }, true);
   doc.addEventListener("pointermove", (e) => panMove(e, true), true);
   doc.addEventListener("pointerup", panEnd, true);
   doc.addEventListener("pointercancel", panEnd, true);
@@ -1253,6 +1264,25 @@ function label(el) {
   return s;
 }
 let lastKey = "";
+function commentMarkers() {
+  const { w, h } = canvasSize(), step = 24 / S.view.z, inset = step / 2;
+  const markers = [], occupied = new Set();
+  for (const {element, ...marker} of review.markerTargets()) {
+    const r = element.getBoundingClientRect();
+    if (!r.width || !r.height || r.right <= 0 || r.bottom <= 0 || r.left >= w || r.top >= h) continue;
+    const left = Math.min(w-inset, Math.max(0,r.left) + inset);
+    let x = left, y = Math.min(h-inset, Math.max(inset,r.top-inset));
+    const cell = () => Math.round(x/step) + "," + Math.round(y/step);
+    while (occupied.has(cell()) && y < h) {
+      x += step;
+      if (x > w-inset) { x = left; y += step; }
+    }
+    if (y >= h) continue;
+    occupied.add(cell());
+    markers.push({...marker,x,y});
+  }
+  return markers;
+}
 function draw() {
   if (needDraw && doc) {
     needDraw = false;
@@ -1262,7 +1292,8 @@ function draw() {
     if (S.pick && S.hovered && S.hovered !== S.selected && S.hovered.isConnected) items.push([S.hovered, visiblePanels.has("comments") ? "review-hover" : "ov-hover"]);
     for (const node of selectedElements()) items.push([node, visiblePanels.has("comments") ? "review-selection" : "ov-sel"]);
     const boxes = items.map(([el, cls]) => [el, cls, boxOf(el)]).filter((x) => x[2]);
-    const key = boxes.map(([, cls, bx]) => cls + [bx.r.left, bx.r.top, bx.r.width, bx.r.height, ...bx.m, ...bx.b, ...bx.p].map((v) => Math.round(v * 10)).join(",")).join("|");
+    const markers = S.pick && visiblePanels.has("comments") ? commentMarkers() : [];
+    const key = JSON.stringify(markers) + boxes.map(([, cls, bx]) => cls + [bx.r.left, bx.r.top, bx.r.width, bx.r.height, ...bx.m, ...bx.b, ...bx.p].map((v) => Math.round(v * 10)).join(",")).join("|");
     if (key !== lastKey) {
       lastKey = key;
       const frag = document.createDocumentFragment();
@@ -1281,6 +1312,14 @@ function draw() {
           t.style.left = Math.max(0, bx.r.left) + "px";
           t.style.top = (top > 22 ? top - 21 : bx.r.bottom + Math.max(0, bx.m[2]) + 2) + "px";
         }
+      }
+      for (const {id, number, x, y, selected} of markers) {
+        const mark = document.createElement("span");
+        mark.className = "comment-marker" + (selected ? " is-picked" : "");
+        Object.assign(mark.dataset, {thread:id,x,y});
+        mark.style.left = x + "px"; mark.style.top = y + "px";
+        mark.textContent = number;
+        frag.append(mark);
       }
       const legend = document.querySelector(".legend");
       legend.classList.toggle("has-boxes", Boolean(frag.querySelector(".ov-m")));
@@ -1720,6 +1759,11 @@ const review = createReviewPanel({ onWaitingCount(count) {
   $("tab-comments").setAttribute("aria-label", count ? `코멘트, 확인 대기 ${count}개` : "코멘트");
 }, openGuidelines, restoreVersion, comments: $("pane-comments"), versions: $("pane-versions"),
   adapter, ui, versionsChanged: refreshLibInfo, redraw: () => { needDraw = true; }, message: flash });
+const marquee = createCommentMarquee({
+  stage:$("stage"), canvas:$("canvas"), frame:$("frame"), review, scale:() => S.view.z,
+  enabled:() => S.pick && !spaceDown && !pan && visiblePanels.has("comments") && $("xp-overlay").hidden,
+  moveView(dx,dy) { S.view.x += dx; S.view.y += dy; applyView(); }
+});
 $("comment-waiting-count").onclick = () => {
   showTab("comments");
   review.showWaiting();

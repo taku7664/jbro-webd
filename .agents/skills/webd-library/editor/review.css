@@ -38,7 +38,18 @@
 .review-search input { flex:1; width:0; padding:5px 6px; font-size:12px; }
 .review-search-row select { max-width:100%; font-size:12px; }
 .review-thread { margin-bottom: 8px; padding: 8px var(--card-inset, 12px); }
-.review-card-header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; padding-right:4px; }
+.review-card-header { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start; padding-right:4px; }
+.review-bulk, .review-bulk label, .review-pick { display:flex; align-items:center; gap:5px; }
+.review-bulk { flex-wrap:wrap; font-size:12px; }
+.review-bulk label, .review-pick { min-height:26px; cursor:pointer; }
+.review-pick { min-width:24px; justify-content:flex-end; margin-top:4px; }
+.review-bulk output { color:var(--muted); }
+.review-bulk button { margin-inline-start:auto; }
+.review-thread.is-picked { border-color:var(--focus); }
+@media (max-width:900px) {
+  .review-bulk label, .review-pick, .review-bulk button { min-height:44px; }
+  .review-pick { min-width:44px; }
+}
 .review-card-header .review-anchor { width:26px; height:26px; margin-top:4px; justify-content:center; }
 .review-earlier > summary { cursor:pointer; color:var(--muted); padding:4px 0; font-size:12px; }
 .review-earlier[open] > .review-message { margin-block:5px; }

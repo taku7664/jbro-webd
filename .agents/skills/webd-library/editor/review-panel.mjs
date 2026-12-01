@@ -124,7 +124,31 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
   searchRow.append(searchBox, order);
   const filterRow = node("div", "", "review-filter-row");
   filterRow.append(filters, start);
-  tools.append(filterRow, searchRow);
+  const picked = new Set();
+  let eligible = new Map();
+  function checkbox(label) {
+    const input = node("input", "", "ui-checkbox");
+    input.type = "checkbox";
+    input.setAttribute("aria-label", label);
+    return input;
+  }
+  const bulkBar = node("div", "", "review-bulk");
+  const allLabel = node("label");
+  const selectAll = named(checkbox("전체 선택"), "comment-select-all");
+  allLabel.append(selectAll, "전체 선택");
+  selectAll.onchange = () => selectComments(selectAll.checked ? eligible.keys() : []);
+  const pickedCount = node("output", "0개 선택");
+  const closePicked = named(button("일괄 닫기", run(async () => {
+    const threads = [...picked].map(id => ({ id, revision: eligible.get(id).revision }));
+    if (!threads.length) return;
+    try {
+      await call("comments", "close-selected", { threads });
+      message(threads.length + "개 코멘트를 닫았습니다.");
+    } finally { await refresh(); }
+  })), "comment-close-selected");
+  closePicked.disabled = selectAll.disabled = true;
+  bulkBar.append(allLabel, pickedCount, closePicked);
+  tools.append(filterRow, searchRow, bulkBar);
   const list = named(node("div"), "comment-list");
   const notice = node("div", "", "review-undo");
   notice.hidden = true;
@@ -241,7 +265,15 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
       return block;
     }
     const header = node("div", "", "review-card-header");
-    header.append(summary, targetButton);
+    const check = checkbox(t.text + " 선택");
+    check.disabled = t.state === "closed";
+    check.onchange = () => {
+      if (check.checked) picked.add(t.id); else picked.delete(t.id);
+      syncChecks();
+    };
+    const checkLabel = node("label", "", "review-pick");
+    checkLabel.append(check);
+    header.append(checkLabel, summary, targetButton);
     row.append(header, conversation);
     const latestAnswer = t.replies.findLastIndex(reply => reply.author === "ai");
     const latestFirst = t.state === "waiting" && latestAnswer >= 0;
@@ -320,6 +352,25 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
   }
   // 폴링 중 바뀌지 않은 카드는 그대로 둬 펼친 diff와 키보드 포커스를 보존한다.
   const cards = new Map();
+  function syncChecks() {
+    for (const [id, {row}] of cards) {
+      row.querySelector(".review-pick input").checked = picked.has(id);
+      row.classList.toggle("is-picked", picked.has(id));
+    }
+    pickedCount.value = picked.size + "개 선택";
+    selectAll.checked = eligible.size > 0 && picked.size === eligible.size;
+    selectAll.indeterminate = picked.size > 0 && !selectAll.checked;
+    selectAll.disabled = !eligible.size;
+    closePicked.disabled = !picked.size;
+    redraw();
+  }
+  function selectComments(ids) {
+    const next = new Set([...ids].filter(id => eligible.has(id)));
+    if (next.size === picked.size && [...next].every(id => picked.has(id))) return;
+    picked.clear();
+    for (const id of next) picked.add(id);
+    syncChecks();
+  }
   function renderComments(data) {
     scope.classList.toggle("is-filtered", elementOnly);
     allThreads = data.threads;
@@ -341,6 +392,8 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
     }
     visible = scoped.filter(t => selectedFilter === "all" || (selectedFilter === "open" ? t.state !== "closed" : t.state === selectedFilter));
     visibleHash = data.hash;
+    eligible = new Map(visible.filter(t => t.state !== "closed").map(t => [t.id, t]));
+    for (const id of picked) if (!eligible.has(id)) picked.delete(id);
     const next = new Map();
     for (const thread of visible) {
       const signature = JSON.stringify(thread);
@@ -360,7 +413,7 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
     }
     cards.clear();
     for (const [id, entry] of next) cards.set(id, entry);
-    redraw();
+    syncChecks();
   }
   function renderVersions(data) {
     versionsChanged?.();
@@ -436,6 +489,12 @@ export function createReviewPanel({ comments, versions, ui, adapter, redraw, mes
     showWaiting() { search.value = ""; selectedFilter = "waiting"; elementOnly = false; selectionChanged(); renderComments({threads:allThreads,hash:visibleHash}); },
     exitWaiting() { if (selectedFilter === "waiting") { selectedFilter = "open"; renderComments({threads:allThreads,hash:visibleHash}); } },
     selectionChanged, openComposer,
+    selectedComments: () => new Set(picked), selectComments,
+    markerTargets() {
+      return [...eligible.values()].flatMap((thread, index) =>
+        [...new Set([thread, ...(thread.additionalTargets || [])].map(binding => matching(binding, visibleHash)).filter(Boolean))]
+          .map(element => ({ id:thread.id, number:index + 1, element, selected:picked.has(thread.id) })));
+    },
     highlighted() { return active.has("comments") ? [...new Set(visible.flatMap(t => [t, ...(t.additionalTargets || [])].map(binding => matching(binding, visibleHash))).filter(Boolean))] : []; },
     chooseSaveMode() { return modal({ name: "save-choice", title: "변경사항 저장",
       choices: [["cancel","취소"],["overwrite","현재 버전에 덮어쓰기"],["new","새 버전 만들기",true]] }); },

@@ -152,6 +152,15 @@ body.panning .canvas iframe, body.space-pan .canvas iframe { pointer-events: non
   box-shadow: inset 0 0 0 calc(3px / var(--canvas-scale, 1)) var(--panel);
 }
 .ov-b.review-hover { outline-style: dotted; }
+.comment-marker {
+  position:absolute; display:grid; place-items:center; box-sizing:border-box; width:22px; height:22px;
+  transform:translate(-50%, -50%) scale(calc(1 / var(--canvas-scale, 1))); border-radius:50%;
+  border:2px solid var(--muted); background:var(--panel); color:var(--text); font:700 11px/1 var(--mono);
+}
+.comment-marker.is-picked { background:var(--accent); color:var(--on-accent); border-color:var(--panel); outline:2px solid var(--focus); }
+.comment-marquee { position:absolute; z-index:5; box-sizing:border-box; pointer-events:none;
+  border:1px solid var(--focus); background:color-mix(in srgb,var(--focus) 15%,transparent); }
+.comment-drag-shield { position:fixed; inset:0; z-index:2147483647; cursor:crosshair; touch-action:none; }
 .hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 
 .crumbs { display: flex; flex-wrap: wrap; gap: 2px 4px; margin: 0 0 10px; padding: 0; list-style: none; font: 12px/1.6 var(--mono); }
