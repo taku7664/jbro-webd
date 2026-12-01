@@ -27,6 +27,7 @@ import { reviewControls } from "./review-ui.mjs";
 import { createGuidelinesPanel } from "./guidelines-panel.mjs";
 import { createReviewPanel } from "./review-panel.mjs";
 import { createCommentMarquee } from "./comment-marquee.mjs";
+import { createOnboarding } from "./onboarding.mjs";
 
 const $ = (id) => document.getElementById(id);
 /** 로컬 시간대 오프셋을 붙인 ISO 문자열(library.mjs의 localIso와 같은 형식) */
@@ -1886,6 +1887,15 @@ async function addToAtlas(a) {
     await refreshLibInfo(); flash(`‘${a.name}’ 묶음 시트에 넣었습니다.`);
   } catch (e) { flash(e.message); }
 }
+const startOnboarding = createOnboarding({
+  revealPanel(key) {
+    if (matchMedia("(max-width:900px)").matches) {
+      showMobilePane(key === "tree" ? "tree" : key === "canvas" ? "preview" : "style");
+    }
+    showTab(key);
+  },
+  report:flash
+});
 function showHelp() {
   const shortcuts = [
     ["Ctrl+S", "저장"], ["Ctrl+E", "현재 설정으로 내보내기"],
@@ -1961,7 +1971,10 @@ const EDITOR_MENUS = [
     { label: "지침 탭", icon: "rules", checked: visiblePanels.has("guidelines"), run: () => showTab("guidelines") },
     { label: "버전 탭", icon: "history", checked: visiblePanels.has("versions"), run: () => showTab("versions") },
   ] },
-  { label: "도움말", items: () => [{ label: "단축키", icon: "info", run: showHelp }] },
+  { label: "도움말", items: () => [
+    { label: "가이드", icon: "info", run: startOnboarding },
+    { label: "단축키", icon: "info", run: showHelp }
+  ] },
 ];
 if ($("menubar")) createMenubar($("menubar"), EDITOR_MENUS, { icon: uiIcon });
 document.addEventListener("keydown", (e) => {

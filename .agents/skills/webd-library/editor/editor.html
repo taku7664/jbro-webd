@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/assets/studio-controls.css">
 <link rel="stylesheet" href="/assets/studio-tabs.css">
 <link rel="stylesheet" href="/assets/dock.css">
+<link rel="stylesheet" href="/assets/onboarding.css">
 </head>
 <body>
 <div class="appbar"><nav id="menubar" aria-label="메뉴"></nav></div>
@@ -94,6 +95,16 @@
   </aside>
 </main>
 
+<template id="onboarding-template">
+  <div class="onboarding">
+    <canvas aria-hidden="true"></canvas>
+    <section class="onboarding-card ui-surface" role="region" aria-label="온보딩 가이드">
+      <header><span class="onboarding-progress"></span></header>
+      <div aria-live="polite" aria-atomic="true"><h2></h2><p></p><p class="onboarding-missing" hidden>현재 화면에서 이 대상을 사용할 수 없습니다.</p></div>
+      <footer><button type="button" class="ui-control" data-tour="back">이전</button><button type="button" class="ui-primary" data-tour="next">다음</button></footer>
+    </section>
+  </div>
+</template>
 <script type="module" src="/assets/editor-app.mjs"></script>
 </body>
 </html>
