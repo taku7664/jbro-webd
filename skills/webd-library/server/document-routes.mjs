@@ -12,7 +12,8 @@ import {historyTime} from "../ui/version-time.mjs";
 
 /** 인증과 대상 검사를 통과한 문서 요청을 처리한다. @param {object} context @returns {Function} */
 export function createDocumentRoutes(
-    {lib, workspace, channel, watchers, readJson, json, hashOf, send, readTokens, readComponents, createComponent}) {
+    {lib, workspace, channel, watchers, readJson, json, hashOf, send, readTokens, readComponents, createComponent,
+     onComments, agentState}) {
   // 편집기에는 토큰·컴포넌트 블록을 뺀 HTML을 준다. 해시는 파일 원문 기준이다.
   const editable = raw => ownHtml(raw);
   const tokensOf = async raw => {
@@ -23,7 +24,9 @@ export function createDocumentRoutes(
     const draftPath = join(dir, ".draft.json");
     if (req.method === "POST" && ["comments", "versions", "guidelines"].includes(action)) {
       const input = await readJson(req);
-      return json(res, 200, reviewAction(lib, id, action, input.action, input));
+      const result = reviewAction(lib, id, action, input.action, input);
+      if (action === "comments") onComments?.(input.action, result);
+      return json(res, 200, result);
     }
     if (req.method === "GET" && action === "") {
       const raw = readFileSync(file, "utf8");
@@ -69,6 +72,7 @@ export function createDocumentRoutes(
           200,
           {"content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", connection: "keep-alive"});
       res.write(`data: ${JSON.stringify({hash: ch.lastHash, outside: Boolean(workspace?.changed())})}\n\n`);
+      if (agentState) res.write(`data: ${JSON.stringify(agentState())}\n\n`);
       ch.clients.add(res);
       req.on("close", () => ch.clients.delete(res));
       return;

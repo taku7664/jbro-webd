@@ -382,7 +382,7 @@ export function createReviewPanel({
     for (const [i, reply] of t.replies.entries()) {
       const replyBlock = bubble(reply.author, reply.text);
       (latestFirst && i < latestAnswer ? history : conversation).append(replyBlock);
-      if (reply.author !== "ai") continue;
+      if (reply.author !== "ai" || !reply.changed) continue;  // 화면을 바꾸지 않은 답글은 비교할 것이 없다
       const actions = node("div", "", "review-actions review-compare");
       if (adapter.compare) {
         const compare = button("변경 전후 비교", run(async () => {

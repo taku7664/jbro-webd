@@ -160,7 +160,7 @@ export function comments(dir, action, input = {}, commit) {
       return {
         ...t,
         original: undefined,
-        replies: t.replies.map(({before, after, ...r}) => r),
+        replies: t.replies.map(({before, after, ...r}) => before ? {...r, changed: true} : r),
         deleted: false,
         unresolved: false
       };
@@ -169,7 +169,7 @@ export function comments(dir, action, input = {}, commit) {
     return {
       ...t,
       original: undefined,
-      replies: t.replies.map(({before, after, ...r}) => r),
+      replies: t.replies.map(({before, after, ...r}) => before ? {...r, changed: true} : r),
       additionalTargets: t.additionalTargets?.map(
           binding => ({...binding, target: currentTarget(binding, documentElements, documentHash)?.target})),
       target: el?.target,
@@ -225,14 +225,14 @@ export function comments(dir, action, input = {}, commit) {
   }
   if (action === "show") {
     const replies = t.replies.map(r => {
-      if (r.author !== "ai") return r;
+      if (r.author !== "ai" || !r.before) return r;
       const before = snapshotHtml(r.before), after = snapshotHtml(r.after);
       return {...r, before, after, diff: lineDiff(before, after)};
     });
     return {hash, editingHtml: editingHtml(), thread: {...summary(t), original: snapshotHtml(t.original), replies}};
   }
   const now = new Date().toISOString(), text = String(input.text ?? "").trim();
-  if (["apply", "add", "request"].includes(action) && !text) fail("코멘트 또는 답글 내용이 필요합니다.");
+  if (["apply", "add", "request", "reply"].includes(action) && !text) fail("코멘트 또는 답글 내용이 필요합니다.");
   if ((action === "apply" || input.baseHash) && input.baseHash !== hash)
     fail("원본이 변경되었습니다. 다시 조회하세요.", 409);
   let next = html, changed = t;
@@ -318,6 +318,13 @@ export function comments(dir, action, input = {}, commit) {
     if (t.state === "closed") fail("닫힌 코멘트입니다.");
     t.replies.push({at: now, author: "user", text});
     t.state = "pending";
+  } else if (action === "reply") {
+    // 화면을 바꾸지 않는 AI 답글(질문에 대한 답, 확인 요청). 사용자가 확인하도록 확인 대기로 둔다.
+    if (t.state === "closed") fail("닫힌 코멘트입니다.");
+    if (input.revision != null && String(input.revision) !== String(t.revision))
+      fail("코멘트가 변경되었습니다. 최신 요청과 revision을 다시 조회하세요.", 409);
+    t.replies.push({at: now, author: "ai", text});
+    t.state = "waiting";
   } else if (action === "apply") {
     if (String(input.revision) !== String(t.revision))
       fail("코멘트가 변경되었습니다. 최신 요청과 revision을 다시 조회하세요.", 409);
@@ -338,7 +345,7 @@ export function comments(dir, action, input = {}, commit) {
     });
     t.state = "waiting";
   } else
-    fail("코멘트 작업은 targets/list/show/add/apply/request/rebind/close/reopen 중 하나입니다.");
+    fail("코멘트 작업은 targets/list/show/add/apply/reply/request/rebind/close/reopen 중 하나입니다.");
   if (action !== "add") changed.revision++;
   changed.updated = now;
   if (next !== html) {
