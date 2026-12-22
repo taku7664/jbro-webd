@@ -1,0 +1,34 @@
+/* 공용 로딩 표시(loading.mjs)와 스켈레톤. 덮을 영역은 position이 relative·absolute여야 한다. */
+.ui-loading { position:absolute; inset:0; z-index:3; display:grid; place-items:center; background:var(--bg); }
+.ui-loading.is-done { opacity:0; pointer-events:none; }
+.ui-spinner { width:var(--size-sm); height:var(--size-sm); box-sizing:border-box; border-radius:var(--radius-full);
+  border:2px solid color-mix(in srgb, var(--text) 14%, transparent); border-top-color:var(--accent);
+  opacity:0; animation:ui-loading-in 0s var(--delay-loading) forwards; }
+@media (prefers-reduced-motion:no-preference) {
+  .ui-loading { transition:opacity var(--duration-move) var(--ease-standard); }
+  .ui-spinner { animation:ui-loading-in var(--duration-move) var(--delay-loading) forwards, ui-loading-spin var(--duration-spin) linear infinite; }
+}
+@keyframes ui-loading-in { to { opacity:1; } }
+@keyframes ui-loading-spin { to { transform:rotate(360deg); } }
+
+/* 스켈레톤(loading.mjs showSkeleton): 내용이 뜨기 전 자리 표시. 뜨는 동안 host의 다른 내용은 가린다. */
+.ui-skeleton-host > :not(.ui-skeleton) { opacity:0; }
+.ui-skeleton { border-radius:var(--radius-sm); position:absolute; inset:0; z-index:1; overflow:hidden; pointer-events:none;
+  background:color-mix(in srgb, var(--text) 7%, var(--panel, var(--bg))); }
+@media (prefers-reduced-motion:no-preference) {
+  .ui-skeleton::after { content:""; position:absolute; inset:0; translate:-100% 0;
+    background:linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 7%, transparent), transparent);
+    animation:ui-skeleton-sweep var(--duration-shimmer) var(--ease-standard) infinite; }
+}
+@keyframes ui-skeleton-sweep { to { translate:100% 0; } }
+
+/* 진행 막대(loading.mjs progressBar): 단계를 세는 작업. 길이는 JS가 scale로만 바꾼다. */
+.ui-progress { position:relative; overflow:hidden; display:block; width:100%; height:var(--space-2);
+  border-radius:var(--radius-xs); background:color-mix(in srgb, var(--text) 12%, transparent); }
+.ui-progress-fill { position:absolute; inset:0; transform-origin:left center; border-radius:var(--radius-xs); background:var(--accent); }
+.ui-progress.is-unknown > .ui-progress-fill { scale:0.3 1; }
+@media (prefers-reduced-motion:no-preference) {
+  .ui-progress-fill { transition:scale var(--duration-move) var(--ease-standard); }
+  .ui-progress.is-unknown > .ui-progress-fill { animation:ui-progress-sweep var(--duration-shimmer) var(--ease-standard) infinite; transition:none; }
+}
+@keyframes ui-progress-sweep { from { translate:-100% 0; } to { translate:340% 0; } }

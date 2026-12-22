@@ -2,11 +2,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  bodyRange, replaceBody, matchableSelector, ruleText, cssForCopy, topLevelBlocks, mergeCss, classValue, clipboardText,
-} from "../skills/webd-library/editor/structure.mjs";
-import { parseCss } from "../skills/webd-library/editor/css-model.mjs";
+  bodyRange,
+  replaceBody,
+  matchableSelector,
+  ruleText,
+  cssForCopy,
+  topLevelBlocks,
+  mergeCss,
+  classValue,
+  clipboardText,
+} from "../skills/webd-library/ui/structure.mjs";
+import {parseCss} from "../skills/webd-library/ui/css-model.mjs";
 
-const DOC = `<!doctype html>\n<html><head><style>.a{color:red}</style></head>\n<body class="x">\n  <div class="a"></div>\n</body>\n</html>\n`;
+const DOC =
+    `<!doctype html>\n<html><head><style>.a{color:red}</style></head>\n<body class="x">\n  <div class="a"></div>\n</body>\n</html>\n`;
 
 test("bodyRange·replaceBody: <body> 안쪽만 바꾸고 나머지 글자는 그대로", () => {
   const r = bodyRange(DOC);
@@ -56,7 +65,9 @@ test("cssForCopy: 걸린 규칙 + 쓰는 토큰(이어지는 것까지) + 쓰는
 });
 
 test("cssForCopy: 조상 규칙에 정의한 토큰도 :root로 옮겨 담는다(상태 규칙 값은 빼고)", () => {
-  const styles = [":root { --rim: #000; }\n.slot { --rim: #4c514e; width: 10px; }\n.slot:hover { --rim: #fff; }\n.plate { background: var(--rim); }"];
+  const styles = [
+    ":root { --rim: #000; }\n.slot { --rim: #4c514e; width: 10px; }\n.slot:hover { --rim: #fff; }\n.plate { background: var(--rim); }"
+  ];
   const css = cssForCopy(styles, (s) => s === ".plate", (s) => s === ".slot");
   assert.match(css, /:root \{\n  --rim: #4c514e;\n\}/);
   assert.doesNotMatch(css, /width: 10px/);
@@ -70,18 +81,17 @@ test("cssForCopy: scope를 주면 토큰을 그 선택자 안에 담는다(붙�
   assert.doesNotMatch(css, /:root/);
 });
 
-test("cssForCopy: 맞는 규칙이 없으면 빈 글", () => {
-  assert.equal(cssForCopy([".a{color:red}"], () => false), "");
-});
+test("cssForCopy: 맞는 규칙이 없으면 빈 글", () => { assert.equal(cssForCopy([".a{color:red}"], () => false), ""); });
 
 test("topLevelBlocks·mergeCss: 이미 있는 블록(공백·주석 무시)은 건너뛰고 없는 것만 뒤에 붙인다", () => {
-  assert.deepEqual(topLevelBlocks(".a{x:1}\n/* c } */\n@media (x){.b{y:2}}"), [".a{x:1}", "/* c } */\n@media (x){.b{y:2}}"]);
+  assert.deepEqual(
+      topLevelBlocks(".a{x:1}\n/* c } */\n@media (x){.b{y:2}}"), [".a{x:1}", "/* c } */\n@media (x){.b{y:2}}"]);
   const base = ".a { color: red; }\n";
   const r = mergeCss(base, ".a{color:red}\n\n.b { color: blue; }", "다른-조각에서 붙여넣은 div.b");
   assert.equal(r.added, 1);
   assert.ok(r.text.startsWith(base));
   assert.match(r.text, /\/\* 다른-조각에서 붙여넣은 div\.b \*\/\n\.b \{ color: blue; \}\n$/);
-  assert.deepEqual(mergeCss(base, ".a {color: red}"), { text: base, added: 0 });
+  assert.deepEqual(mergeCss(base, ".a {color: red}"), {text: base, added: 0});
 });
 
 test("classValue·clipboardText", () => {

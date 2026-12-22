@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebD Studio · 편집기</title>
+<link rel="stylesheet" href="/kit/theme.css">
+<link rel="stylesheet" href="/kit/ui-themes.css">
+<link rel="stylesheet" href="/kit/menubar.css">
+<link rel="stylesheet" href="/assets/editor.css">
+<link rel="stylesheet" href="/assets/tree-selection.css">
+<link rel="stylesheet" href="/kit/element-heading.css">
+<link rel="stylesheet" href="/assets/review.css">
+<link rel="stylesheet" href="/assets/guidelines.css">
+<link rel="stylesheet" href="/kit/studio-controls.css">
+<link rel="stylesheet" href="/kit/studio-tabs.css">
+<link rel="stylesheet" href="/kit/dock.css">
+<link rel="stylesheet" href="/assets/onboarding.css">
+</head>
+<body>
+<div class="appbar"><nav id="menubar" aria-label="메뉴"></nav>
+  <div class="ui-doc"><i data-icon="file" aria-hidden="true"></i><h1 id="name" class="ui-doc-name">불러오는 중…</h1></div>
+  <div class="tools ui-doc-tools" aria-label="문서">
+    <span id="state" aria-live="polite">저장됨</span>
+    <span class="ui-doc-sep" aria-hidden="true"></span>
+    <button type="button" id="undo" class="ui-icon-button ui-icon-quiet" aria-label="되돌리기" data-icon="undo" data-tip="되돌리기&#10;Ctrl+Z"></button>
+    <button type="button" id="redo" class="ui-icon-button ui-icon-quiet" aria-label="다시 실행" data-icon="redo" data-tip="다시 실행&#10;Ctrl+Shift+Z"></button>
+    <span class="doc-actions">
+      <span class="ui-doc-sep" aria-hidden="true"></span>
+      <label class="field" hidden data-icon="viewport" data-tip="미리보기 폭"><span class="ui-sr-only">미리보기 폭</span><select id="vp" class="ui-select ui-chrome-control"></select></label>
+      <button type="button" id="pick" class="toggle ui-chrome-control" aria-pressed="true" data-icon="pick" data-tip="요소 선택 (V)">요소 선택</button>
+      <button type="button" id="all" class="toggle ui-chrome-control" hidden aria-pressed="false" data-icon="spacing" data-tip="전체 간격 보기">전체 간격</button>
+    </span>
+    <span class="ui-doc-sep" aria-hidden="true"></span>
+    <button type="button" id="save" class="primary ui-primary ui-icon-button" data-icon="save" aria-label="저장" data-tip="저장&#10;Ctrl+S" disabled></button>
+  </div>
+</div>
+<div id="banner" class="banner" role="alert" hidden></div>
+
+<main class="work">
+  <nav class="mobile-views" aria-label="편집 영역 전환">
+    <button type="button" data-view="tree" aria-pressed="false">계층</button>
+    <button type="button" data-view="preview" aria-pressed="true">미리보기</button>
+    <button type="button" data-view="style" aria-pressed="false">편집 도구</button>
+  </nav>
+  <aside class="tree-panel" aria-label="HTML 요소 트리">
+    <div class="tree-heading"><h2>계층</h2></div>
+    <div id="tree" class="tree-scroll" role="tree" aria-multiselectable="true" aria-label="컴포넌트 본문 요소"></div>
+  </aside>
+  <section class="stage-wrap" aria-label="미리보기">
+    <div class="timeline" id="timeline" role="toolbar" aria-label="캔버스 편집 도구">
+      <div class="tl-bar"><div class="bp-bar" id="bp-bar"></div><div class="tl-row tl-state-row" id="preview-state-row"></div></div>
+      <div id="preview-frames" hidden></div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="canvas" id="canvas">
+        <span class="canvas-label" id="canvas-label"></span>
+        <iframe id="frame" title="페이지 미리보기"></iframe>
+        <div class="overlay" id="overlay" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div class="legend" aria-label="캔버스 정보">
+      <span class="stage-caption"><output id="preview-size"></output></span>
+      <span class="lg-box"><i class="lg-m"></i>margin</span><span class="lg-box"><i class="lg-b"></i>border</span><span class="lg-box"><i class="lg-p"></i>padding</span><span class="lg-box"><i class="lg-c"></i>content</span>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="편집 도구">
+    <div class="panel-head">
+    <div class="tabs ui-tab-strip" role="tablist" aria-label="편집 도구">
+      <button type="button" role="tab" id="tab-rules" aria-selected="true" aria-controls="pane-rules">스타일</button>
+      <button type="button" role="tab" id="tab-css" aria-selected="false" tabindex="-1" aria-controls="pane-css">CSS</button>
+      <button type="button" role="tab" id="tab-tokens" aria-selected="false" tabindex="-1" aria-controls="pane-tokens">토큰</button>
+      <button type="button" role="tab" id="tab-components" aria-selected="false" tabindex="-1" aria-controls="pane-components">삽입</button>
+      <span class="ui-tab-group"><button type="button" role="tab" id="tab-comments" aria-selected="false" tabindex="-1" aria-controls="pane-comments">코멘트</button><button type="button" id="comment-waiting-count" class="ui-badge" data-tip="확인 대기만 보기" hidden></button></span>
+      <button type="button" role="tab" id="tab-versions" aria-selected="false" tabindex="-1" aria-controls="pane-versions">버전</button>
+      <button type="button" role="tab" id="tab-guidelines" aria-selected="false" tabindex="-1" aria-controls="pane-guidelines">지침</button>
+    </div>
+    </div>
+    <div class="pane" id="pane-rules" role="tabpanel" aria-labelledby="tab-rules">
+      <div class="pane-empty" id="hint" data-icon="pick">캔버스에서 수정할 요소를 선택하세요.</div>
+      <div id="rules"></div>
+    </div>
+    <div class="pane" id="pane-css" role="tabpanel" aria-labelledby="tab-css" hidden>
+            <div id="blocks"></div>
+    </div>
+    <div class="pane token-pane" id="pane-tokens" role="tabpanel" aria-labelledby="tab-tokens" hidden></div>
+    <div class="pane component-pane" id="pane-components" role="tabpanel" aria-labelledby="tab-components" hidden></div>
+    <div class="pane review-pane" id="pane-comments" role="tabpanel" aria-labelledby="tab-comments" hidden></div>
+    <div class="pane review-pane guide-pane" id="pane-guidelines" role="tabpanel" aria-labelledby="tab-guidelines" hidden></div>
+    <div class="pane review-pane" id="pane-versions" role="tabpanel" aria-labelledby="tab-versions" hidden></div>
+  </aside>
+  <section class="token-view" id="token-view" role="region" aria-label="토큰 관리" hidden></section>
+</main>
+
+<template id="onboarding-template">
+  <div class="onboarding">
+    <canvas aria-hidden="true"></canvas>
+    <section class="onboarding-card ui-surface" role="region" aria-label="온보딩 가이드">
+      <header><span class="onboarding-progress"></span></header>
+      <div aria-live="polite" aria-atomic="true"><h2></h2><p></p><p class="onboarding-missing" hidden>현재 화면에서 이 대상을 사용할 수 없어요.</p></div>
+      <footer><button type="button" class="ui-control" data-tour="back">이전</button><button type="button" class="ui-primary" data-tour="next">다음</button></footer>
+    </section>
+  </div>
+</template>
+<script type="module" src="/assets/editor-app.mjs"></script>
+</body>
+</html>

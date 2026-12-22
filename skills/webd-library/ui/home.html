@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebD 스튜디오</title>
+  <link rel="stylesheet" href="/kit/theme.css">
+  <link rel="stylesheet" href="/kit/ui-themes.css">
+  <link rel="stylesheet" href="/kit/studio-controls.css">
+  <link rel="stylesheet" href="/kit/menubar.css">
+  <link rel="stylesheet" href="/assets/home.css">
+</head>
+<body>
+  <header class="appbar ui-top">
+    <nav id="menubar" aria-label="메뉴"></nav>
+  </header>
+  <main class="stage ui-workspace">
+    <section class="ui-pane-card side" aria-labelledby="side-title">
+      <div class="ui-panel-head"><span class="ui-panel-title" id="side-title">폴더</span><span class="head-tools" id="side-tools"></span></div>
+      <div class="side-tree" id="side-tree"></div>
+    </section>
+    <section class="ui-pane-card panel" id="panel" aria-label="문서"></section>
+  </main>
+  <script type="module" src="/assets/home.mjs"></script>
+</body>
+</html>
