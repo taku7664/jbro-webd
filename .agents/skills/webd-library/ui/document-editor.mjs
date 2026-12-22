@@ -402,6 +402,11 @@ export function createDocumentEditor(context) {
       } catch {
         return;
       }
+      if (d.comments || d.agent) {
+        // 코멘트가 바뀌었거나 AI가 답하는 중: 코멘트 창과 패널이 받는다(editor-app.mjs)
+        dispatchEvent(new CustomEvent("webd:comments", {detail: d}));
+        return;
+      }
       if (d.tokens) {
         refreshTokens();
         return;

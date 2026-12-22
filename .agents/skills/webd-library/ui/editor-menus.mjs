@@ -12,6 +12,7 @@ export const keys = {
   remove: "Delete",
   rename: "F2",
   wrap: "Ctrl+Shift+G",
+  comment: "Ctrl+Alt+M",
   newChild: "Alt+Shift+N",
   pick: "V",
   zoomIn: "Ctrl+=",

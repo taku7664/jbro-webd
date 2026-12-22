@@ -11,8 +11,8 @@ export function target(raw) {
   return {target, label, kind};
 }
 
-/** 파일 탭마다 작업 사본과 서버를 하나씩 연다. @param {{studioRoot?: string, home?: string}} [options] @returns {object} */
-export function start({studioRoot, home} = {}) {
+/** 파일 탭마다 작업 사본과 서버를 하나씩 연다. hub가 있으면 코멘트를 AI에 잇는다. @param {{studioRoot?: string, home?: string, hub?: object}} [options] @returns {object} */
+export function start({studioRoot, home, hub} = {}) {
   setStudioRoot(studioRoot);
   const sessions = new Map();
   let closing = false;
@@ -38,7 +38,8 @@ export function start({studioRoot, home} = {}) {
       if (closing) throw new Error("편집기가 닫혔습니다.");
       const workspace = await openDocument(fileTarget(raw), home);
       try {
-        const server = await startEditor({lib: workspace.lib, id: workspace.id, workspace, openOther: this.link.bind(this)});
+        const server =
+            await startEditor({lib: workspace.lib, id: workspace.id, workspace, openOther: this.link.bind(this), hub});
         sessions.set(workspace.session, {server, workspace});
         if (closing) {
           await release(workspace.session);

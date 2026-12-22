@@ -1,6 +1,6 @@
 // home-server.mjs — WebD 스튜디오 홈 서버. 라이브러리의 문서를 가상 폴더별 카드로 보이고, 문서를 누르면 편집기를 연다.
 // 127.0.0.1에서만, 토큰(?t=·쿠키·x-webd-token)으로 막는다. 편집기는 문서마다 따로 띄운다(studio-entry.mjs).
-import {copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync} from "node:fs";
+import {copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 import {createServer} from "node:http";
 import {basename, dirname, extname, isAbsolute, join, relative, resolve, sep} from "node:path";
@@ -18,11 +18,15 @@ import {
   renameFolder
 } from "../features/library/library-folders.mjs";
 import {fileThumbnail, start as startEditors} from "./studio-entry.mjs";
+import {createAgentHub} from "./agent-hub.mjs";
 import {blankDocument} from "../features/document/document-session.mjs";
 import {kitDir, studioModule, studioSettings} from "./studio-link.mjs";
 
 const ASSETS = join(dirname(fileURLToPath(import.meta.url)), "..", "ui");
 const TRASH = ".trash";
+/** AI 채널 서버(channel-server.mjs)가 홈을 찾는 파일. 설정 폴더 안에 둔다. */
+export const SERVER_FILE = "studio-server.json";
+const AGENT_ACTIONS = new Set(["list", "show", "reply", "apply"]);
 const fail = (message, code = 1) => Object.assign(new Error(message), {code});
 const slashes = path => path.split(sep).join("/");
 
@@ -35,7 +39,8 @@ export async function startHome({lib, port = 0, token = randomBytes(16).toString
   const settings = await studioSettings();
   const {freeName, checkFileName} = await studioModule("scripts/file-ops.mjs");
   lib = (await studioModule("scripts/project.mjs")).ensureLibrary(lib);
-  const editors = startEditors();
+  const hub = createAgentHub();
+  const editors = startEditors({hub});
   const opened = new Map();  // 문서 경로 → {url, session}. 같은 문서는 같은 편집기로 연다
   const thumbs = new Map();  // 문서 경로 → {stamp, png}
   const cookie = "webd_home";
@@ -162,6 +167,15 @@ export async function startHome({lib, port = 0, token = randomBytes(16).toString
         if (!png) return LS.sendText(res, 404, "썸네일 없음");
         return res.writeHead(200, {"content-type": "image/png", "cache-control": "no-store"}).end(png);
       }
+      if (req.method === "GET" && url.pathname === "/api/agent/events") return agentEvents(req, res);
+      if (req.method === "GET" && url.pathname === "/api/agent/documents")
+        return LS.sendJson(res, 200, {documents: hub.documents()});
+      if (req.method === "POST" && url.pathname === "/api/agent/comments") {
+        if (!sameOrigin) return LS.sendText(res, 403, "다른 출처");
+        const {doc, action, ...input} = (await LS.readJson(req)) ?? {};
+        if (!AGENT_ACTIONS.has(action)) throw fail("코멘트 작업은 list/show/reply/apply 중 하나입니다.");
+        return LS.sendJson(res, 200, hub.act(String(doc ?? ""), action, input));
+      }
       const route = routes[parts.slice(1).join("/")];
       if (req.method === "POST" && parts[0] === "api" && route) {
         if (!sameOrigin) return LS.sendText(res, 403, "다른 출처");
@@ -174,8 +188,25 @@ export async function startHome({lib, port = 0, token = randomBytes(16).toString
     }
   });
 
+  /** AI 채널 서버가 붙어 코멘트를 받는 SSE */
+  function agentEvents(req, res) {
+    res.writeHead(200, {"content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", connection: "keep-alive"});
+    res.write(`data: ${JSON.stringify({type: "hello", documents: hub.documents()})}\n\n`);
+    const off = hub.subscribe(event => res.write(`data: ${JSON.stringify(event)}\n\n`));
+    const ping = setInterval(() => res.write(": ping\n\n"), 25000);
+    req.on("close", () => {
+      off();
+      clearInterval(ping);
+    });
+  }
+
   const {listenSafe} = await studioModule("scripts/safe-port.mjs");
   const bound = await listenSafe(server, port);
+  // 같은 설정 폴더의 AI 채널 서버가 이 홈을 찾도록 주소를 남긴다(토큰이 있으니 내 계정 폴더에만)
+  const {settingsDir} = await studioModule("scripts/settings.mjs");
+  const serverFile = join(settingsDir(), SERVER_FILE);
+  mkdirSync(dirname(serverFile), {recursive: true});
+  writeFileSync(serverFile, JSON.stringify({port: bound, token, pid: process.pid, lib}) + "\n", {mode: 0o600});
   return {
     port: bound,
     token,
@@ -183,6 +214,9 @@ export async function startHome({lib, port = 0, token = randomBytes(16).toString
     /** 라이브러리 안 문서의 편집기 주소(홈 카드와 같은 세션) @param {string} path */
     openDocument: path => open(docPath(relOf(resolve(path)))),
     close: async () => {
+      try {
+        if (JSON.parse(readFileSync(serverFile, "utf8")).port === bound) rmSync(serverFile, {force: true});
+      } catch {}
       await editors.close();
       await new Promise(done => {
         server.close(() => done());

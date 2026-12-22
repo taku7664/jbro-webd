@@ -23,7 +23,8 @@ export function createReviewPanel({
   versionsChanged,
   openGuidelines,
   restoreVersion,
-  onWaitingCount
+  onWaitingCount,
+  onOpenThread
 }) {
   const {node, named, field, select, button, iconButton, icon, modal} = ui;
   const {call, selectedTarget, matching, reveal, preview, selectionLabel} = adapter;
@@ -297,9 +298,10 @@ export function createReviewPanel({
     const targetButton = studioIconButton(
         icon("target-element"), locateLabel, run(async () => {
           const element = hasLiveTarget && matching(t, visibleHash);
-          if (element)
+          if (element) {
             reveal(element, (t.additionalTargets || []).map(binding => matching(binding, visibleHash)).filter(Boolean));
-          else
+            onOpenThread?.(t.id);
+          } else
             await preview((await details()).original, "작성 당시", t.originalAnchor || t.anchor, t.originalTarget);
         }),
         {class: "ui-icon-quiet review-anchor"});
@@ -382,7 +384,7 @@ export function createReviewPanel({
     for (const [i, reply] of t.replies.entries()) {
       const replyBlock = bubble(reply.author, reply.text);
       (latestFirst && i < latestAnswer ? history : conversation).append(replyBlock);
-      if (reply.author !== "ai") continue;
+      if (reply.author !== "ai" || !reply.changed) continue;  // 화면을 바꾸지 않은 답글은 비교할 것이 없다
       const actions = node("div", "", "review-actions review-compare");
       if (adapter.compare) {
         const compare = button("변경 전후 비교", run(async () => {
@@ -649,6 +651,11 @@ export function createReviewPanel({
     },
     selectionChanged,
     openComposer,
+    /** 열린 목록을 바로 다시 읽는다(편집기 SSE·코멘트 창에서 바뀐 뒤) */
+    refresh() {
+      if (active.size) poll();
+      else pollBadge();
+    },
     selectedComments: () => new Set(picked),
     selectComments,
     markerTargets() {

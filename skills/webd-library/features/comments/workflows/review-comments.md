@@ -1,5 +1,15 @@
 # 코멘트와 버전 관리
 
+## 편집기 코멘트에 바로 답하기(Claude 채널)
+
+편집기에서 요소를 우클릭하거나 Ctrl+Alt+M을 누르면 요소 옆에 코멘트 창이 뜹니다. 사용자가 Claude Code를 WebD 채널로 띄워 두면 창에 단 코멘트가 그 세션에 바로 들어갑니다. 채널은 리서치 프리뷰라 대화형 세션에서만 받습니다.
+
+```
+claude --dangerously-load-development-channels plugin:jbro-webd@jbro-webd
+```
+
+코멘트는 `<channel source="webd" doc=… thread=…>`로 옵니다. 터미널이 아니라 코멘트로 답합니다. `webd_comment_show`로 스레드와 편집용 HTML 파일을 받고(편집기에 "AI가 답하는 중"이 뜸), 질문이면 `webd_comment_reply`, 수정이면 그 파일을 고쳐 `webd_comment_apply`로 적용합니다. 채널 없이도 같은 도구로 열린 편집기의 코멘트를 처리할 수 있습니다. CLI에서 화면을 바꾸지 않는 답은 `comments reply <파일> --thread <스레드ID> --text "답"`입니다.
+
 ## 요소별·문서 전체 코멘트 처리와 버전 관리
 
 코멘트 탭에서 Ctrl/Cmd+클릭으로 여러 대상을 고릅니다. 캔버스에 코멘트 마커가 없으면 끌기 선택으로도 고릅니다(마커가 있으면 끌기는 코멘트를 고름). 계층의 Shift+클릭은 범위 선택입니다. 한 스레드의 기본 대상과 `additionalTargets`에 담긴 나머지 요소를 함께 확인합니다.

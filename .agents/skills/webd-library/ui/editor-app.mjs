@@ -32,6 +32,7 @@ import {createHtmlReview} from "./html-review.mjs";
 import {reviewControls} from "./review-ui.mjs";
 import {createGuidelinesPanel} from "./guidelines-panel.mjs";
 import {createReviewPanel} from "./review-panel.mjs";
+import {createCommentPopup} from "./comment-popup.mjs";
 import {createCanvasMarquee, combineMode, combineSelection} from "./canvas-marquee.mjs";
 import {createCssWriter} from "./element-css.mjs";
 import {createElementMove} from "./element-move.mjs";
@@ -949,10 +950,9 @@ function openMenu(x, y, target) {
   const extra = isBody && !group ? [] : [
     {
       label: "코멘트 추가",
+      key: keys.comment,
       run() {
-        showTab("comments");
-        if (matchMedia("(max-width: 900px)").matches) showMobilePane("style");
-        review.openComposer(group ? [target, ...nodes.filter(node => node !== target)] : target);
+        popup.compose(group ? [target, ...nodes.filter(node => node !== target)] : [target]);
       }
     },
     null
@@ -1231,6 +1231,7 @@ function draw() {
       legend.classList.toggle("has-boxes", Boolean(frag.querySelector(".ov-m")));
       legend.classList.toggle("has-content", Boolean(frag.querySelector(".ov-c")));
       $("overlay").replaceChildren(frag);
+      popup.position();
     }
   }
   requestAnimationFrame(draw);
@@ -1274,6 +1275,9 @@ const {renderPanel, commitEditing, renderBlocks, matchedRules, applyStyleValue} 
   },
   get review() {
     return review
+  },
+  get popup() {
+    return popup
   }
 });
 
@@ -1494,7 +1498,24 @@ const review = createReviewPanel({
   ui,
   versionsChanged: refreshLibInfo,
   redraw: () => { needDraw = true; },
-  message: flash
+  message: flash,
+  onOpenThread: id => popup.openThread(id)
+});
+// 캔버스 요소 옆에 뜨는 코멘트 창. 오른쪽 코멘트 패널과 같은 스레드를 보고, AI 답글을 바로 보여 준다.
+const popup = createCommentPopup({
+  adapter,
+  ui,
+  host: () => ({frame: $("frame"), stage: $("stage")}),
+  message: flash,
+  changed() {
+    review.refresh();
+    needDraw = true;
+  }
+});
+addEventListener("webd:comments", event => {
+  popup.live(event.detail);
+  review.refresh();
+  needDraw = true;
 });
 /**
  * 사각형 안에 온전히 든 요소 중 가장 바깥 것들(문서 순서). 안에 든 요소의 자손은 따로 넣지 않는다.
@@ -1636,6 +1657,13 @@ const marquee = createCanvasMarquee({
       return elementDragMode(
           [node], getComputedStyle(grip).cursor, () => withoutPointerStates(() => elementResize.begin(node, handle)));
     }
+    // 코멘트 마커를 누르면 그 스레드를 요소 옆 창으로 연다. 다른 곳을 누르면 쓰던 글이 없는 창은 닫는다.
+    const marker = event.target.closest?.(".comment-marker");
+    if (marker) {
+      popup.openThread(marker.dataset.thread);
+      return null;
+    }
+    popup.dismissIfIdle();
     const movable = movableAt(event);
     if (movable) return elementDragMode(movable, "move", () => withoutPointerStates(() => elementMove.begin(movable)));
     if (visiblePanels.has("comments") && $("canvas").querySelector(".comment-marker")) return commentMarqueeMode();
@@ -1653,7 +1681,10 @@ $("comment-waiting-count").onclick = () => {
   $("comment-filter").querySelector("[data-filter=\"waiting\"]").focus();
 };
 window.addEventListener("pagehide", event => {
-  if (!event.persisted) review.dispose();
+  if (!event.persisted) {
+    review.dispose();
+    popup.dispose();
+  }
 });
 
 $("pick").onclick = () => setPick(!S.pick);
@@ -1703,6 +1734,11 @@ function hierarchyKey(e, typing) {
   }
   if (matchShortcut(e, keys.wrap)) {
     wrapInParent();
+    return true;
+  }
+  if (matchShortcut(e, keys.comment)) {
+    const nodes = selectedElements().filter(node => node !== doc?.body);
+    popup.compose(nodes.length ? [S.selected, ...nodes.filter(node => node !== S.selected)].filter(Boolean) : []);
     return true;
   }
   if (matchShortcut(e, keys.newChild)) {
@@ -1831,6 +1867,7 @@ function showHelp() {
     [keys.remove, "삭제"],
     [keys.rename, "이름 바꾸기"],
     [keys.wrap, "빈 부모 만들기"],
+    [keys.comment, "코멘트 추가"],
     [keys.pick, "요소 선택 모드 전환"],
     ["왼쪽 클릭", "요소 선택"],
     ["고른 요소 끌기", "요소 이동"],

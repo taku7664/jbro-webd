@@ -148,6 +148,7 @@ export function createStylePanel(view) {
 
   function renderPanel() {
     if (view.visiblePanels.has("comments")) view.review.selectionChanged();
+    view.popup?.selectionChanged();
     if (S.editing) return;
     const root = $("rules");
     const keep = document.activeElement?.dataset?.key;

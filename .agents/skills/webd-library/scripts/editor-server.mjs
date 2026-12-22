@@ -35,10 +35,11 @@
 
 import {createServer} from "node:http";
 import {readFileSync, existsSync, watch} from "node:fs";
-import {dirname, extname, isAbsolute, join, relative, resolve} from "node:path";
+import {basename, dirname, extname, isAbsolute, join, relative, resolve, sep} from "node:path";
 import {randomBytes} from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {createDocumentRoutes} from "../server/document-routes.mjs";
+import {reviewAction} from "../features/document/document-store.mjs";
 import {
   addLintAllow,
   lintAllow,
@@ -70,11 +71,12 @@ export {hashOf};
  * @param {string} options.lib 작업 폴더 @param {string} options.id 그 안의 문서
  * @param {object} [options.workspace] openDocument의 결과. 빼면 작업 폴더에만 저장한다
  * @param {number} [options.port] @param {string} [options.token]
+ * @param {object} [options.hub] agent-hub.mjs. 있으면 이 문서의 코멘트를 AI에 넘기고 AI 답글을 받는다
  * @returns {Promise<{url: string, port: number, token: string, close: () => Promise<void>}>}
  * @throws 코드 3: 문서가 없음 · 코드 2: 셸이 없음
  */
 export async function startEditor(
-    {lib, id: only, port = 0, token = randomBytes(16).toString("hex"), workspace, openOther}) {
+    {lib, id: only, port = 0, token = randomBytes(16).toString("hex"), workspace, openOther, hub}) {
   if (!existsSync(join(lib, only, "meta.json")) || !existsSync(join(lib, only, "component.html")))
     throw Object.assign(new Error(`없는 항목: ${only}`), {code: 3});
   const KIT = kitDir({deep: true});
@@ -155,8 +157,39 @@ export async function startEditor(
         res.write(": ping\n\n");
   }, 25000);
 
-  const documentApi = createDocumentRoutes(
-      {lib, workspace, channel, watchers, readJson, json, hashOf, send, readTokens, readComponents, createComponent});
+  // AI 코멘트 연결: 편집기 화면에 코멘트 갱신과 "AI가 답하는 중"을 알린다
+  const agentWorking = new Set();
+  const notify = event => {
+    if (event.agent) {
+      if (event.agent.working)
+        agentWorking.add(event.agent.thread);
+      else
+        agentWorking.delete(event.agent.thread);
+    }
+    for (const res of channel(only).clients)
+      res.write(`data: ${JSON.stringify(event)}\n\n`);
+  };
+  const docKey = documentPath ? (root ? relative(root, documentPath).split(sep).join("/") : documentPath) : null;
+  const detachAgent = hub && docKey ? hub.attach(docKey, {
+    name: basename(documentPath, extname(documentPath)),
+    act(action, input) {
+      const result = reviewAction(lib, only, "comments", action, input);
+      if (action !== "show" && action !== "list") notify({comments: true});
+      return result;
+    },
+    notify
+  }) : () => {};
+  function onComments(action, result) {
+    if (["list", "show", "targets", "waiting-count"].includes(action)) return;
+    notify({comments: true});
+    if ((action === "add" || action === "request") && result?.thread) hub?.userComment(docKey, result.thread, action);
+  }
+  const agentState = () => ({agent: {working: [...agentWorking], connected: hub?.connected ?? 0}});
+
+  const documentApi = createDocumentRoutes({
+    lib, workspace, channel, watchers, readJson, json, hashOf, send, readTokens, readComponents, createComponent,
+    onComments, agentState
+  });
   const server = createServer(async (req, res) => {
     const addr = server.address(), p = addr.port;
     const g = LS.inspectRequest(req, {port: p, token, cookie: `webd_${p}`, header: "x-webd-token"});
@@ -277,6 +310,7 @@ export async function startEditor(
           token,
           url: `${base}/edit/${encodeURIComponent(only)}?t=${token}`,
           close: () => new Promise((r) => {
+            detachAgent();
             closeWatchers();
             clearInterval(ping);
             clearInterval(outside);
