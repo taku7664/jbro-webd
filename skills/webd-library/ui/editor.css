@@ -106,6 +106,7 @@ body.panning .canvas iframe, body.space-pan .canvas iframe { pointer-events: non
   position:absolute; display:grid; place-items:center; box-sizing:border-box; width:22px; height:22px;
   transform:translate(-50%, -50%) scale(calc(1 / var(--canvas-scale, 1))); border-radius:var(--radius-full);
   border:2px solid var(--muted); background:var(--panel); color:var(--text); font:700 var(--text-xs)/1 var(--mono);
+  pointer-events:auto;  /* 누르면 그 스레드를 코멘트 창으로 연다 */
 }
 .comment-marker.is-picked { background:var(--accent); color:var(--on-accent); border-color:var(--panel); outline:2px solid var(--focus); }
 .comment-marquee, .element-marquee { z-index:3; }

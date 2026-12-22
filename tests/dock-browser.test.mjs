@@ -70,13 +70,15 @@ test(
       await c.evaluate(() => {
         const doc = document.querySelector("#frame").contentDocument;
         doc.querySelector("button").dispatchEvent(new doc.defaultView.MouseEvent("contextmenu", {bubbles: true}));
-        [...document.querySelectorAll(".ctx-item")].find(item => item.textContent === "코멘트 추가").click();
+        [...document.querySelectorAll(".ctx-item")].find(item => item.textContent.startsWith("코멘트 추가")).click();
       });
+      // 우클릭 "코멘트 추가"는 요소 옆 코멘트 창을 연다. 패널 작성칸은 닫힌 채다
       assert.ok(await c.evaluate(
-          () => document.activeElement.id === "comment-text" &&
-              document.querySelector("#comment-target").textContent.includes("button")));
-      await c.evaluate(() => document.querySelector("#comment-composer [aria-label=\"작성 취소\"]").click());
+          () => document.activeElement.closest(".comment-popup") &&
+              document.querySelector(".comment-popup .ui-chip-name").textContent.includes("button")));
       assert.ok(await c.evaluate(() => document.querySelector("#comment-composer").hidden));
+      await c.evaluate(() => document.querySelector(".comment-popup [aria-label=\"닫기\"]").click());
+      assert.ok(await c.evaluate(() => document.querySelector(".comment-popup").hidden));
       await c.evaluate(() => {
         document.querySelector("#tab-comments").click();
         document.querySelector("#comment-new").click();

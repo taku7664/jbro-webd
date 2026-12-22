@@ -593,7 +593,7 @@ test("편집기 코멘트 → AI 적용 → 브라우저 Before·초안·저장 
   assert.equal(read(), beforeRebind);
 });
 
-test("빈 작성창은 우클릭 후 늘어난 SVG 선택 네 개를 표시하고 저장한다", {skip: !findBrowser()}, async t => {
+test("빈 코멘트 창은 우클릭 후 늘어난 SVG 선택 네 개를 표시하고 저장한다", {skip: !findBrowser()}, async t => {
   const defer = cleanups(t);
   const root = mkdtempSync(join(tmpdir(), "webd-comment-selection-"));
   defer(() => rmSync(root, {recursive: true, force: true}));
@@ -616,20 +616,18 @@ test("빈 작성창은 우클릭 후 늘어난 SVG 선택 네 개를 표시하�
     pick(paths[0], false);
     pick(paths[1], true);
     paths[0].dispatchEvent(new MouseEvent("contextmenu", {bubbles: true, cancelable: true}));
-    document.querySelector(".ctx-item").click();
-    const count = () => document.querySelector("#comment-target .ui-badge")?.textContent;
+    document.querySelector(".ctx-item").click();  // 코멘트 추가: 요소 옆 코멘트 창
+    const count = () => document.querySelector(".comment-popup .ui-badge")?.textContent;
     const before = count();
     pick(paths[2], true);
     pick(paths[3], true);
     const after = count();
-    const input = document.querySelector("#comment-text");
-    input.value = "경로 네 개";
-    input.dispatchEvent(new Event("input"));
-    document.querySelector("#comment-add").click();
+    document.querySelector(".comment-popup textarea").value = "경로 네 개";
+    document.querySelector(".comment-popup [aria-label^=\"코멘트 남기기\"]").click();
     return [before, after];
   });
   assert.deepEqual(counts, ["+1", "+3"]);
-  for (let i = 0; i < 100 && !await page.evaluate(() => !!document.querySelector("#comment-list article")); i++)
+  for (let i = 0; i < 100 && await page.evaluate(() => document.querySelector(".comment-popup")?.dataset.mode !== "thread"); i++)
     await delay(50);
   const [thread] = JSON.parse(readFileSync(join(dir, ".comments.json"), "utf8"));
   assert.deepEqual(

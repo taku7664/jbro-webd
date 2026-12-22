@@ -23,7 +23,8 @@ export function createReviewPanel({
   versionsChanged,
   openGuidelines,
   restoreVersion,
-  onWaitingCount
+  onWaitingCount,
+  onOpenThread
 }) {
   const {node, named, field, select, button, iconButton, icon, modal} = ui;
   const {call, selectedTarget, matching, reveal, preview, selectionLabel} = adapter;
@@ -297,9 +298,10 @@ export function createReviewPanel({
     const targetButton = studioIconButton(
         icon("target-element"), locateLabel, run(async () => {
           const element = hasLiveTarget && matching(t, visibleHash);
-          if (element)
+          if (element) {
             reveal(element, (t.additionalTargets || []).map(binding => matching(binding, visibleHash)).filter(Boolean));
-          else
+            onOpenThread?.(t.id);
+          } else
             await preview((await details()).original, "작성 당시", t.originalAnchor || t.anchor, t.originalTarget);
         }),
         {class: "ui-icon-quiet review-anchor"});
@@ -649,6 +651,11 @@ export function createReviewPanel({
     },
     selectionChanged,
     openComposer,
+    /** 열린 목록을 바로 다시 읽는다(편집기 SSE·코멘트 창에서 바뀐 뒤) */
+    refresh() {
+      if (active.size) poll();
+      else pollBadge();
+    },
     selectedComments: () => new Set(picked),
     selectComments,
     markerTargets() {
