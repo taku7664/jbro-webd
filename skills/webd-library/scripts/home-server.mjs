@@ -180,6 +180,8 @@ export async function startHome({lib, port = 0, token = randomBytes(16).toString
     port: bound,
     token,
     url: `http://127.0.0.1:${bound}/?t=${token}`,
+    /** 라이브러리 안 문서의 편집기 주소(홈 카드와 같은 세션) @param {string} path */
+    openDocument: path => open(docPath(relOf(resolve(path)))),
     close: async () => {
       await editors.close();
       await new Promise(done => {

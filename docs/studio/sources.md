@@ -1,8 +1,12 @@
 # 참고 자료와 차용 범위
 
+## jbro-studio WebD Studio로 덮어쓰기 — 2026-12-22
+
+jbro-studio 저장소 `plugins/webd-studio`(main 2e7376a)로 `skills/webd-library`를 덮어쓰고, 공용 UI kit와 도구(`plugins/studio`)를 `vendor/studio`에 복사했습니다. 프로젝트 구조만 라이브러리와 가상 폴더로 바꿨습니다. 스프라이트·9-slice 내보내기는 함께 빠졌습니다.
+
 ## H2A Studio에서 복제 — 2026-12-21
 
-`plugins/h2a-studio`(main 9fd64f0)를 복제해 이름을 바꾸고 스프라이트·컴포넌트·Godot·씬 내보내기를 걷어 냈습니다. 편집기, 문서 형식, 코멘트·버전, 지침, 가져오기는 그대로 씁니다. H2A가 WebD 라이브러리에서 갈라져 나올 때의 출처 기록은 [H2A 출처](../../h2a-studio/docs/sources.md)에 있습니다.
+WebD Studio는 jbro-studio 저장소 `plugins/h2a-studio`(main 9fd64f0)를 복제해 이름을 바꾸고 스프라이트·컴포넌트·Godot·씬 내보내기를 걷어 낸 것입니다. H2A가 WebD 라이브러리에서 갈라져 나올 때의 출처 기록은 jbro-studio 저장소 `plugins/h2a-studio/docs/sources.md`에 있습니다.
 
 ## 디자인 토큰 — 2026-12-21
 

@@ -1,0 +1,13 @@
+/* 공용 API 키 목록(keyList)과 창(createKeyManager). 색·입력·버튼은 theme.css 토큰과 컴포넌트를 쓴다. */
+.ui-key-manager { width:min(520px, calc(100vw - 32px)); padding:var(--space-6) var(--space-6) var(--space-6); }
+.ui-key-manager > header { display:flex; align-items:center; justify-content:space-between; gap:var(--space-4); margin-bottom:var(--space-4); }
+.ui-key-manager h2 { margin:0; font-size:var(--text-lg); letter-spacing: var(--tracking-title); }
+.ui-key-list .key-list { list-style:none; margin:0; padding:0; display:grid; gap:var(--space-4); }
+.ui-key-list .key-row { padding:var(--space-4); background:var(--bg); border-radius:var(--radius-md); display:grid; grid-template-columns:18px 112px minmax(0,1fr) auto auto; align-items:center; gap:var(--space-4); }
+.ui-key-list .key-name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ui-key-list .key-state { display:inline-grid; place-items:center; color:var(--muted); }
+.ui-key-list .key-state[data-on="true"] { color:var(--success); }
+.ui-key-list .key-row .ui-input { width:100%; font-family:var(--mono); }
+.ui-key-list .key-row [hidden] { display:none; }
+.ui-key-list [role="alert"] { margin:var(--space-5) 0 0; color:var(--danger); }
+.ui-key-list [role="alert"][hidden] { display:none; }

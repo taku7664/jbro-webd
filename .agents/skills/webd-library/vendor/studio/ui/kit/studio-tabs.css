@@ -1,0 +1,27 @@
+/* 공용 탭은 그룹 안에서만 선택된다. 캔버스와 도구 패널이 같은 탭을 쓴다. */
+.tabs.ui-tab-strip { display:flex; align-items:stretch; gap:var(--space-1); padding:0; border:0; overflow-x:auto; scrollbar-width:none; background:transparent; box-shadow:inset 0 -1px var(--line); }
+@media (prefers-reduced-motion:no-preference) {
+  .tabs.ui-tab-strip [role="tab"] { transition:background-color var(--duration-fade) var(--ease-standard),color var(--duration-fade) var(--ease-standard); }
+}
+.ui-tab-strip > .ui-tab-group { flex:0 0 auto; }
+.tabs.ui-tab-strip [role="tab"]:has(> .ui-step-num) { display:inline-flex; align-items:center; gap:var(--space-2); }
+/* 작업 단계 줄: 탭 줄과 같은 모양이고 현재 단계는 aria-current="step". 끝의 '다음 단계' 버튼은 줄 높이(28)로 오른쪽에 붙는다. */
+.ui-steps { display:flex; align-items:stretch; gap:var(--space-1); min-width:0; overflow-x:auto; scrollbar-width:none; box-shadow:inset 0 -1px var(--line); --control-size:var(--size-row); }
+.ui-steps > .ui-step { display:inline-flex; align-items:center; gap:var(--space-2); flex:none; min-height:var(--size-row); margin:0; padding:var(--space-1) var(--space-4);
+  border:0; border-radius:var(--radius-sm) var(--radius-sm) 0 0; color:var(--muted); background:transparent; font:var(--weight-regular) var(--text-sm)/var(--leading-tight) var(--font); cursor:pointer; }
+.ui-steps > .ui-step:hover:not(:disabled) { color:var(--text); background:var(--fill-hover); }
+.ui-steps > .ui-step[aria-current="step"] { color:var(--selection-text); font-weight:var(--weight-semibold); box-shadow:inset 0 -2px var(--accent); }
+.ui-steps > .ui-step:disabled { color:var(--disabled); cursor:default; }
+.ui-steps > .ui-step:focus-visible { outline:1px solid var(--focus); outline-offset:-3px; }
+.ui-steps > :is(.ui-control,.ui-primary) { flex:none; align-self:center; margin-left:auto; }
+.tabs.ui-tab-strip [role="tab"] { flex:0 0 auto; position:relative; min-height:var(--size-row); margin:0; padding:var(--space-1) var(--space-4); border:0; border-radius:var(--radius-sm) var(--radius-sm) 0 0;
+  color:var(--muted); background:transparent; font:var(--weight-regular) var(--text-sm)/var(--leading-tight) var(--font); cursor:pointer; }
+.tabs.ui-tab-strip [role="tab"]:hover { color:var(--text); background:var(--fill-hover); }
+.tabs.ui-tab-strip [role="tab"][aria-selected="true"] { background:transparent; color:var(--text); font-weight:var(--weight-semibold); box-shadow:none; }
+/* 고른 탭 밑줄: 탭 안쪽 폭(좌우 여백을 뺀 아이콘·이름·닫기)의 둥근 2px */
+.tabs.ui-tab-strip [role="tab"][aria-selected="true"]::after { content:""; position:absolute; left:var(--space-4); right:var(--space-4); bottom:0; height:2px; border-radius:var(--radius-full); background:var(--accent); pointer-events:none; }
+/* 닫을 수 있는 탭의 닫기 표시(탭 안 span[role=button]) */
+.ui-tab-close { display:inline-grid; place-items:center; width:var(--size-sm); height:var(--size-sm); margin-left:var(--space-3); margin-right:calc(var(--space-2) * -1); border-radius:var(--radius-sm); color:var(--muted); }
+.ui-tab-close svg { width:var(--icon-sm); height:var(--icon-sm); }
+.ui-tab-close:hover { background:var(--fill-press); color:var(--text); }
+.tabs.ui-tab-strip [role="tab"]:focus-visible { outline:1px solid var(--focus); outline-offset:-3px; }

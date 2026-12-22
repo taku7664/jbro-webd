@@ -1,0 +1,12 @@
+/* 설정 창(settings.mjs). 창 모양은 .ui-dialog, 분류 줄은 .ui-tree-item을 쓰고 여기서는 배치만 정한다.
+   분류를 바꿔도 창 크기가 흔들리지 않게 높이를 정해 둔다. */
+.ui-dialog.ui-settings { height:min(600px, calc(100dvh - var(--space-8))); }
+.ui-settings .ui-dialog-body { display:grid; grid-template-columns:180px minmax(0, 1fr); gap:var(--space-6); overflow:hidden; padding-top:var(--space-2); }
+.ui-settings-nav { display:flex; flex-direction:column; gap:var(--space-1); min-height:0; overflow:auto; }
+.ui-settings-nav > .ui-tree-item { min-height:var(--size-md); padding-inline:var(--space-4); }
+.ui-settings-page { min-width:0; min-height:0; overflow:auto; }
+@media (max-width:600px) {
+  .ui-settings .ui-dialog-body { grid-template-columns:minmax(0, 1fr); grid-template-rows:auto minmax(0, 1fr); }
+  .ui-settings-nav { flex-direction:row; overflow-x:auto; }
+  .ui-settings-nav > .ui-tree-item { flex:none; }
+}

@@ -15,12 +15,12 @@
 3. **검사**: 등록 후보를 단독으로 열어 요청한 컴포넌트가 화면에 실제로 몇 개 보이는지 확인합니다. 버튼은 하나만 보이는 상태에서 해당되는 마우스·키보드·터치 입력을 직접 넣어 상태가 바뀌는지 확인합니다. jbro-webd 디자인 스킬이 함께 설치돼 있으면 그 검출기(`<webd 도구 루트>/scripts/detect.mjs <임시 HTML>`)를 돌리고 high가 있으면 저장 전에 알립니다(사용자가 그대로 저장하라면 따름). 없으면 이 검출 단계는 건너뛰었다고 보고합니다.
 4. **저장**:
    ```
-   node "<도구 루트>/scripts/library.mjs" new <임시 HTML> "<프로젝트>/WebD/<폴더>/<이름>.jwebd" \
+   node "<도구 루트>/scripts/library.mjs" new <임시 HTML> "<라이브러리>/<이름>.jwebd" \
      --kind <종류> --category <분류> --tags <태그,태그> --desc "<한 줄 설명>" \
      --project "<프로젝트 이름>" --source "<원본 파일 경로>" --style "<DESIGN.md 근거 한 줄>" --viewport <너비>x<높이>
    ```
    - 입력 파일은 UTF-8 `.html` 또는 `.htm`입니다.
-   - 종류: `component screen pattern token effect`. 폴더는 미리 있어야 합니다. 없으면 셸의 `file folder <새 폴더 경로>`로 만듭니다. 같은 이름의 파일이 있으면 중단합니다.
+   - 종류: `component screen pattern token effect`. 같은 이름의 파일이 있으면 중단합니다. 폴더는 저장 뒤 `folder move <파일> <폴더>`로 정하고, 없는 폴더는 `folder add <폴더>`로 먼저 만듭니다.
    - 분류(예전 방식, 버튼 검사에 씀): `hero nav button form table chart card list section footer feedback other`
    - `button`은 정적 HTML에서 조작 컨트롤(버튼·`href` 있는 링크·버튼형 input·`role="button"`)이 정확히 하나일 때만 저장합니다. 그 옆의 글자·배지·장식 요소는 허용합니다. 컨트롤이 둘 이상(비교 화면)이거나, 입력칸이 섞였거나, 하나뿐인 컨트롤이 숨겨져 있으면 CLI와 편집기 저장이 파일을 쓰기 전에 거절합니다. 정적 통과와 브라우저 동작 확인을 따로 기록합니다.
    - 이름·설명은 사용자 말투 그대로, 짧게. 태그는 3개 이하.

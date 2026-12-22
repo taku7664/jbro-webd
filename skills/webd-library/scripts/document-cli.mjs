@@ -3,8 +3,8 @@
 // 메타데이터: --desc --kind --category --tags a,b --project --source --style --viewport 1200x720
 // save-as 파일 대상 | html 파일 [--out HTML]
 // --json: 경로, 해시 또는 문서 정보. 0 성공, 1 사용 오류, 2 읽기·저장 실패, 3 없음
-import {readFileSync} from "node:fs";
-import {resolve} from "node:path";
+import {existsSync, readFileSync} from "node:fs";
+import {dirname, resolve} from "node:path";
 
 import {studioModule} from "./studio-link.mjs";
 import {blankDocument, fileTarget, openDocument} from "../features/document/document-session.mjs";
@@ -69,6 +69,9 @@ export async function runDocument(command, options) {
     process.stdout.write((options.json ? JSON.stringify(data) : data.html ?? data.path) + "\n");
     return 0
   };
+  const output = kind === "blank" ? input : ["new", "save-as"].includes(command) ? target : null;
+  if (output && !existsSync(dirname(resolve(output))))
+    throw Object.assign(new Error(`폴더가 없습니다: ${dirname(resolve(output))}`), {code: 3});
   if (kind === "blank") return show(await blankDocument(resolve(input)));
   if (kind === "html" && !/\.html?$/i.test(input)) throw fail("원본 HTML을 지정하세요.");
   if (kind === "document" && !/\.jwebd$/i.test(input)) throw fail(".jwebd 문서를 지정하세요.");

@@ -18,17 +18,17 @@
 아래 예시는 `node "<도구 루트>/scripts/library.mjs"` 뒤에 붙입니다. 각 쓰기의 반환값에 다음 `revision`이 있습니다.
 
 ```text
-guidelines show WebD/기록실.jwebd
-guidelines set WebD/기록실.jwebd --file "작업 지침.txt" --revision <현재revision>
-guidelines photo WebD/기록실.jwebd --file "종이.jpg" --note "종이 질감만 참고" --revision <현재revision>
-guidelines note WebD/기록실.jwebd --ref <ref-id> --note "작은 본문에 질감 제외" --revision <현재revision>
-guidelines pin WebD/기록실.jwebd --target button:1 --base-hash <HTML해시> --label "보상 버튼" --note "금속 테두리" --revision <현재revision>
-guidelines pin WebD/기록실.jwebd --version <구버전파일명> --note "이 시점의 배치" --revision <현재revision>
-guidelines example WebD/기록실.jwebd --ref <ref-id> [--out <새 파일>]
-guidelines remove WebD/기록실.jwebd --ref <ref-id> --revision <현재revision>
-guidelines show WebD/기록실.jwebd --version current
-guidelines show WebD/기록실.jwebd --version <구버전파일명>
-guidelines restore WebD/기록실.jwebd --version <구버전파일명> --revision <liveRevision> --snapshot <당시revision>
+guidelines show 기록실.jwebd
+guidelines set 기록실.jwebd --file "작업 지침.txt" --revision <현재revision>
+guidelines photo 기록실.jwebd --file "종이.jpg" --note "종이 질감만 참고" --revision <현재revision>
+guidelines note 기록실.jwebd --ref <ref-id> --note "작은 본문에 질감 제외" --revision <현재revision>
+guidelines pin 기록실.jwebd --target button:1 --base-hash <HTML해시> --label "보상 버튼" --note "금속 테두리" --revision <현재revision>
+guidelines pin 기록실.jwebd --version <구버전파일명> --note "이 시점의 배치" --revision <현재revision>
+guidelines example 기록실.jwebd --ref <ref-id> [--out <새 파일>]
+guidelines remove 기록실.jwebd --ref <ref-id> --revision <현재revision>
+guidelines show 기록실.jwebd --version current
+guidelines show 기록실.jwebd --version <구버전파일명>
+guidelines restore 기록실.jwebd --version <구버전파일명> --revision <liveRevision> --snapshot <당시revision>
 ```
 
-`comments targets WebD/기록실.jwebd`에서 현재 저장된 요소 ID와 HTML 해시를 얻습니다. 사진은 PNG·JPEG·WebP·GIF를 받고 크기 한도는 없습니다. 편집기 저장도 크기 한도가 없습니다(그림·글꼴을 박은 HTML도 그대로 저장). 현재 지침에서 사진을 제거해도 이전 저장본에서 열 수 있습니다. `--version current`는 현재 HTML을 **저장했을 당시**의 지침입니다. 기록 없는 구버전의 `guidelines` 값은 `null`입니다. HTML 복원은 현재 지침을 유지하고, **당시 지침 복원**은 문장과 레퍼런스만 되돌립니다. 지침만 저장해도 HTML 버전은 늘지 않습니다.
+`comments targets 기록실.jwebd`에서 현재 저장된 요소 ID와 HTML 해시를 얻습니다. 사진은 PNG·JPEG·WebP·GIF를 받고 크기 한도는 없습니다. 편집기 저장도 크기 한도가 없습니다(그림·글꼴을 박은 HTML도 그대로 저장). 현재 지침에서 사진을 제거해도 이전 저장본에서 열 수 있습니다. `--version current`는 현재 HTML을 **저장했을 당시**의 지침입니다. 기록 없는 구버전의 `guidelines` 값은 `null`입니다. HTML 복원은 현재 지침을 유지하고, **당시 지침 복원**은 문장과 레퍼런스만 되돌립니다. 지침만 저장해도 HTML 버전은 늘지 않습니다.

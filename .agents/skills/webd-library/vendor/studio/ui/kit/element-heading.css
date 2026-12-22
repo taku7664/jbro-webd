@@ -1,0 +1,4 @@
+.ctx-heading { display:flex; align-items:center; gap:var(--space-3); margin:0 var(--space-2) var(--space-1); padding:var(--space-2) var(--space-1); border-bottom:1px solid var(--line); }
+.ctx-heading strong { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:var(--weight-semibold) var(--text-sm)/var(--leading-body) var(--mono); }
+.ctx-warning { display:inline-grid; place-items:center; flex:none; width:var(--size-sm); height:var(--size-sm); padding:0; border:0; border-radius:var(--radius-sm); background:transparent; color:var(--warn); cursor:help; }
+.ctx-warning:hover { background:var(--bg); }

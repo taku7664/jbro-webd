@@ -6,6 +6,7 @@ import {existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 
+import {fileURLToPath} from "node:url";
 import {startHome} from "../skills/webd-library/scripts/home-server.mjs";
 import {blankDocument} from "../skills/webd-library/features/document/document-session.mjs";
 
@@ -87,4 +88,29 @@ test("토큰 없이는 목록과 작업 요청을 거절한다", async t => {
   const {origin} = await fixture(t);
   assert.equal((await fetch(origin + "/")).status, 403);
   assert.equal((await fetch(origin + "/api/library")).status, 403);
+});
+
+test("folder 명령은 홈과 같은 가상 폴더 파일을 고치고 라이브러리 밖 문서·없는 폴더는 거절한다", async t => {
+  const {lib, folders} = await fixture(t);
+  const {spawnSync} = await import("node:child_process");
+  const cli = new URL("../skills/webd-library/scripts/library.mjs", import.meta.url);
+  const run = (args, code = 0) => {
+    const r = spawnSync(process.execPath, [fileURLToPath(cli), ...args, "--json"],
+                        {encoding: "utf8", env: {...process.env, WEBD_STUDIO: lib}});
+    assert.equal(r.status, code, r.stderr);
+    return r.stdout ? JSON.parse(r.stdout) : null;
+  };
+  await blankDocument(join(lib, "표.jwebd"));
+  run(["folder", "add", "데이터/표"]);
+  assert.deepEqual(run(["folder", "move", join(lib, "표.jwebd"), "데이터/표"]).moved, [{rel: "표.jwebd", folder: "데이터/표"}]);
+  run(["folder", "rename", "데이터", "자료"]);
+  assert.deepEqual(folders().items, {"표.jwebd": "자료/표"});
+  assert.deepEqual(run(["folder", "list"]).folders, ["자료", "자료/표"]);
+  run(["folder", "move", join(lib, "표.jwebd"), "없음"], 3);
+  run(["folder", "move", join(lib, "..", "밖.jwebd"), ""], 3);
+  run(["folder", "add", "자료"], 1);
+  run(["folder", "remove", "자료/표"]);
+  assert.deepEqual(folders().items, {"표.jwebd": "자료"});
+  run(["folder", "move", join(lib, "표.jwebd"), ""]);
+  assert.deepEqual(folders().items, {});
 });

@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "jbro-webd",
   "version": "0.1.0",
-  "description": "웹·게임 UI를 설계·검사하는 WebD와 HTML 컴포넌트를 편집하는 WebD 스튜디오",
+  "description": "웹·게임 UI를 설계·검사하는 WebD와 디자인 토큰·컴포넌트로 디자인 시스템을 세우는 WebD 스튜디오",
   "author": {
     "name": "PPAK_JU"
   },
@@ -13,7 +13,7 @@
       "interface": {
         "displayName": "WebD",
         "shortDescription": "웹·게임 UI 디자인과 WebD 스튜디오 편집기",
-        "longDescription": "WebD로 웹·게임 UI를 설계·검토하고, HTML 컴포넌트를 WebD 스튜디오에 저장·편집·내보냅니다.",
+        "longDescription": "WebD로 웹·게임 UI를 설계·검토하고, HTML 컴포넌트를 WebD 스튜디오에 저장·편집하며 디자인 토큰과 컴포넌트로 디자인 시스템을 세웁니다.",
         "developerName": "PPAK_JU",
         "category": "Productivity",
         "websiteURL": "https://github.com/taku7664/jbro-webd"

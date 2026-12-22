@@ -1,0 +1,30 @@
+.ui-animation {--phase:0;--end:12px;position:relative;padding-right:var(--end);padding-bottom:var(--space-2)}
+.ui-animation .timeline-row {display:grid;grid-template-columns:var(--track-label) minmax(0,1fr);gap:0;align-items:stretch;padding:0;border:0;background:var(--panel);min-height:var(--size-row)}
+.ui-animation .timeline-row>span {display:flex;align-items:center;gap:var(--space-4);padding:0 var(--space-5) 0 var(--space-6);border-right:1px solid var(--line);border-bottom:1px solid var(--line);color:var(--text);font-size:var(--text-xs)}
+.ui-animation .channel-track>span:before {content:'';height:6px;width:6px;display:inline-block;background:var(--track-color,var(--accent));border-radius:var(--radius-full)}
+.ui-animation .ruler-row>span {white-space:nowrap;color:var(--muted);font:var(--text-xs) var(--mono)}
+.ui-animation .ruler,.ui-animation .track-plot {position:relative;border-bottom:1px solid var(--line);min-width:0;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px calc(100% / 6))}
+.ui-animation .ruler {height:var(--size-row)}.ui-animation .ruler input {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.ui-animation .ruler:focus-within {outline:1px solid var(--focus);outline-offset:-1px}
+.ui-animation .ruler-labels {display:flex;justify-content:space-between;padding-top:var(--space-1);font:var(--text-xs) var(--mono);color:var(--muted)}
+.ui-animation .ruler-labels span {width:0;text-indent:3px}.ui-animation .ruler-labels span:last-child {width:auto;text-indent:0}
+.ui-animation .track-plot {height:var(--size-row);touch-action:none;cursor:crosshair}.ui-animation .track-plot svg {width:100%;height:100%;display:block}.ui-animation .track-plot polyline {fill:none;stroke:var(--track-color);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.ui-animation .time-cursor {position:absolute;pointer-events:none;top:1px;bottom:4px;left:calc(var(--track-label) + (100% - var(--track-label) - var(--end))*var(--phase));width:2px;background:var(--playhead)}
+.ui-animation .time-cursor:before {content:'';position:absolute;top:0;left:-3px;width:7px;height:7px;background:var(--playhead);clip-path:polygon(0 0,100% 0,100% 50%,50% 100%,0 50%)}
+.ui-animation .track-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 프레임 번호는 그림에 겹치지 않게 한 줄을 확보한다. 좁은 패널에서도 같은 순서로 스크롤한다. */
+.ui-filmstrip { display:flex; gap:var(--space-2); overflow-x:auto; padding:var(--space-1); }
+.ui-filmstrip[hidden] { display:none; }
+.ui-filmstrip button {
+  flex:1 0 40px; position:relative; display:grid; grid-template-rows:minmax(0,1fr) auto;
+  min-width:0; height:var(--frame-height,96px); padding:var(--space-1);
+  background:var(--secondary); color:var(--muted); border:1px solid transparent; border-radius:var(--radius-md);
+  cursor:pointer; font:var(--text-xs)/var(--leading-tight) var(--mono); text-align:left;
+}
+.ui-filmstrip canvas { width:100%; height:100%; min-height:0; object-fit:contain; }
+.ui-filmstrip button span { padding-inline:var(--space-2); }
+.ui-filmstrip button:hover { border-color:var(--muted); }
+.ui-filmstrip button[aria-current="true"] { border-color:var(--accent); background:var(--selection); color:var(--selection-text); }
+.ui-filmstrip button:focus-visible { outline:2px solid var(--focus); outline-offset:0; }
+.ui-filmstrip button[data-ready="false"] span { color:var(--warn); }

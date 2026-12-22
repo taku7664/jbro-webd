@@ -1,7 +1,7 @@
 # jbro-webd 작업 지침
 
-WebD는 웹과 게임 UI를 설계·검사하는 스킬이며, WebD 라이브러리는 HTML 컴포넌트를 저장하고 편집합니다.
-작업을 시작하면 [README.md](README.md)의 구조와 현재 Git 상태를 먼저 확인합니다. 외부 자료를 참고했다면 [docs/sources.md](docs/sources.md)에 출처와 범위를 적습니다.
+WebD는 웹과 게임 UI를 설계·검사하는 스킬이며, WebD 스튜디오(`webd-library`)는 HTML 문서를 저장·편집하고 디자인 토큰과 컴포넌트로 디자인 시스템을 세웁니다.
+작업을 시작하면 [README.md](README.md)의 구조와 현재 Git 상태를 먼저 확인합니다. 스튜디오 코드를 고칠 때는 [스튜디오 개발 안내](docs/studio/README.md)에서 기능의 코드와 검사를 고릅니다. 외부 자료를 참고했다면 [docs/sources.md](docs/sources.md)에 출처와 범위를 적습니다.
 
 ## 사용자와 일하기
 

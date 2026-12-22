@@ -7,7 +7,9 @@
 // 아래 <파일>은 .jwebd 경로다. 내용을 바꾸는 명령만 그 파일에 저장한다.
 //
 // 명령:
-//   open   [라이브러리] [--port <번호>] [--no-open]  홈(가상 폴더·카드)을 브라우저로 연다. Ctrl+C로 닫는다
+//   open   [라이브러리|문서.jwebd] [--port <번호>] [--no-open]  홈(가상 폴더·카드)을, 문서면 그 편집기를 브라우저로 연다.
+//          Ctrl+C로 닫는다
+//   folder list|add|rename|remove … · move <문서…> <폴더>    가상 폴더(folders-cli.mjs)
 //   import [라이브러리] [--from <보관함|다른 라이브러리>] [--folder <폴더>] [--items <ID>,<ID>] [--dry-run]
 //          예전 프리셋 보관함(~/.webd/library)의 프리셋을 .jwebd로 복사한다(import-cli.mjs). 원본은 그대로 둔다
 //   list   [라이브러리·폴더] [--q <검색어>] [--kind <종류>] [--category <분류>] [--tag <태그>] [--since YYYY-MM-DD]
@@ -37,6 +39,7 @@ import {reviewAction} from "../features/document/document-store.mjs";
 import {usage} from "./cli-common.mjs";
 import {documentCommand, runDocument, withDocument} from "./document-cli.mjs";
 import {runImportCommand} from "./import-cli.mjs";
+import {runFolders} from "./folders-cli.mjs";
 import {runList, runRestore} from "./output-cli.mjs";
 import {studioModule, studioSettings} from "./studio-link.mjs";
 import {runTokens} from "./tokens-cli.mjs";
@@ -45,7 +48,7 @@ import {runBlocks} from "./blocks-cli.mjs";
 import {runSystem} from "./system-cli.mjs";
 
 const COMMANDS = [
-  "open", "import", "list", "new", "blank", "file-info", "save-file", "save-as", "html", "show", "versions",
+  "open", "folder", "import", "list", "new", "blank", "file-info", "save-file", "save-as", "html", "show", "versions",
   "comments", "guidelines", "restore", "theme", "tokens", "components", "blocks", "system"
 ];
 
@@ -150,15 +153,23 @@ function openBrowser(url) {
 
 /** 홈 서버를 열고 Ctrl+C까지 기다린다. 주소(토큰 포함)는 이 터미널에만 쓴다. */
 async function runOpen(o) {
-  if (o._.length > 1) throw usage("open [라이브러리] 형식입니다.");
-  const lib = await libraryOf(o, o._[0]);
+  if (o._.length > 1) throw usage("open [라이브러리 또는 문서.jwebd] 형식입니다.");
+  const doc = /\.jwebd$/i.test(o._[0] ?? "") ? resolve(o._[0]) : null;
+  let lib;
+  if (doc) {
+    const {findProject} = await studioModule("scripts/project.mjs");
+    lib = findProject(doc).root;
+  } else {
+    lib = await libraryOf(o, o._[0]);
+  }
   const {startHome} = await import("./home-server.mjs");
   const home = await startHome({lib, port: o.port ? Number(o.port) : 0});
+  const editor = doc ? await home.openDocument(doc) : null;
   if (o.json)
-    console.log(JSON.stringify({url: home.url, lib}));
+    console.log(JSON.stringify({url: home.url, lib, ...(editor ? {editor} : {})}));
   else
-    console.log(`WebD 스튜디오: ${home.url}\n라이브러리: ${lib}\n닫으려면 Ctrl+C`);
-  if (!o.noOpen) openBrowser(home.url);
+    console.log(`WebD 스튜디오: ${home.url}\n${editor ? `편집기: ${editor}\n` : ""}라이브러리: ${lib}\n닫으려면 Ctrl+C`);
+  if (!o.noOpen) openBrowser(editor ?? home.url);
   await new Promise(done => {
     process.once("SIGINT", done);
     process.once("SIGTERM", done);
@@ -174,6 +185,8 @@ function run(cmd, o) {
   switch (cmd) {
     case "open":
       return runOpen(o);
+    case "folder":
+      return runFolders(o, libraryOf);
     case "import":
       return withLibrary(o, 0).then(runImportCommand);
     case "list":

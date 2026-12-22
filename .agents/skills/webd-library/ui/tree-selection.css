@@ -1,0 +1,4 @@
+/* WebD 계층 행: 선택·hover 색은 공용 .ui-tree-row가 정한다. 여기는 아이콘과 포커스 위치만. */
+.tree-item[aria-selected="true"] > .tree-row .tree-icon { opacity: 1; }
+
+.tree-row > .tree-eye:focus-visible { outline-offset: -2px; }

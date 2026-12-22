@@ -11,4 +11,4 @@
 - 공용 규칙이 도구에서 맞지 않으면 도구에서 `:root body …`로 이기지 말고 공용을 고칩니다.
 - 공용 상태 규칙(선택·눌림)의 명시도는 0,2,0입니다(`:where(button):is([aria-pressed="true"], …)`). 도구가 배치 때문에 덮어야 하면 `.도구-클래스 button[aria-pressed=true]`처럼 클래스 하나 + 상태 속성으로 덮습니다. 포커스 고리만 예외로 공용이 언제나 이깁니다.
 - 도구는 테마 색(`--bg`·`--panel`·`--accent` 등)을 다시 정하지 않습니다. 테마는 `ui-themes.css` 하나입니다.
-- 사본 금지: 도구 폴더에 kit 파일을 복사하지 않습니다. 도구는 실행 중에 jbro-studio 플러그인 폴더에서 읽습니다. [플러그인 경계](../../../../../docs/contributing/plugins.md)를 지킵니다.
+- 사본 금지: 도구 폴더에 kit 파일을 복사하지 않습니다. 도구는 실행 중에 jbro-studio 플러그인 폴더에서 읽습니다. 플러그인 경계(jbro-studio 저장소 `docs/contributing/plugins.md`)를 지킵니다.

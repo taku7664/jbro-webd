@@ -1,0 +1,87 @@
+/* 같은 팔레트를 화면 루트와 선택기의 작은 견본에서 사용한다. */
+[data-ui-theme="linen"] {
+  color-scheme: light; --bg: #ede8df; --panel: #fcf9f3; --text: #332b25; --muted: #6c6054; --accent: #954522;
+}
+[data-ui-theme="sage"] {
+  color-scheme: light; --bg: #e3ebe2; --panel: #f7faf4; --text: #23392f; --muted: #526859; --accent: #286447;
+}
+[data-ui-theme="porcelain"] {
+  color-scheme: light; --bg: #e4ebf3; --panel: #f8fafd; --text: #1f334b; --muted: #53677e; --accent: #315fa6;
+}
+[data-ui-theme="rose"] {
+  color-scheme: light; --bg: #f1e5e7; --panel: #fdf7f8; --text: #482d38; --muted: #755962; --accent: #95405d;
+}
+[data-ui-theme="graphite"] {
+  color-scheme: dark; --bg: #1b1c20; --panel: #28292e; --text: #f0eeea; --muted: #b8b7bd; --accent: #efbd77;
+}
+[data-ui-theme="midnight"] {
+  color-scheme: dark; --bg: #141d30; --panel: #202c42; --text: #ecf1fa; --muted: #aabbd1; --accent: #8fbaff;
+}
+[data-ui-theme="forest"] {
+  color-scheme: dark; --bg: #16241f; --panel: #21342c; --text: #e7f0e8; --muted: #adc4b4; --accent: #96d4ac;
+}
+[data-ui-theme="plum"] {
+  color-scheme: dark; --bg: #271e30; --panel: #362a41; --text: #f6ecf7; --muted: #ccbad2; --accent: #e8a8cd;
+}
+:root[data-ui-theme]:where(:not([data-ui-theme="system"])) {
+  --line: color-mix(in srgb, var(--text) 20%, var(--panel)); --line-strong: light-dark(color-mix(in srgb, var(--text) 62%, var(--panel)), color-mix(in srgb, var(--text) 45%, var(--panel)));
+  --on-accent: light-dark(white, var(--bg));
+  --component: light-dark(#2F5FB3, #8DB3F5);
+  --focus: var(--accent); --code-bg: light-dark(color-mix(in srgb, var(--panel), white 60%), var(--bg));
+  --stage: color-mix(in srgb, var(--bg) 93%, black);
+  --chrome: var(--panel); --chrome-line: var(--line); --chrome-text: var(--text); --chrome-muted: var(--muted);
+  --chrome-control: light-dark(var(--code-bg), color-mix(in srgb, var(--panel) 94%, white));
+  --chrome-control-line: color-mix(in srgb, var(--text) 33%, var(--panel));
+  --chrome-control-hover: color-mix(in srgb, var(--accent) 9%, var(--panel)); --chrome-control-hover-line: var(--muted);
+  --chrome-toggle: var(--text); --chrome-on-toggle: var(--panel);
+  --danger: light-dark(#92433e, #e6a59d); --danger-bg: light-dark(#fbeae7, #3d2220);
+  --warn: light-dark(#6b4400, #f2d59a); --warn-bg: light-dark(#fff1d6, #3a2e14);
+  --success: light-dark(#356644, #9bc8a7); --success-bg: light-dark(#e3f1e6, #1f3326);
+  --checker-a: var(--bg); --checker-b: color-mix(in srgb, var(--bg) 86%, var(--text));
+}
+/* 명시한 기존 테마와 시스템의 밝기 설정은 그대로 둔다. */
+[data-ui-theme="orbit"] {
+  color-scheme: dark;
+  --bg: #101219; --panel: #1b1e28; --text: #e9edf5; --muted: #a2acbe; --accent: #a8baff;
+}
+:root[data-ui-theme="orbit"] {
+  --line: #303541; --line-strong: #687892; --stage: #262c38; --code-bg: #12151d;
+  --on-accent: #101a36; --selection: #313e60; --chrome-control: #282e3b;
+  --danger: #ff9da6; --success: #7cdbb9; --warn: #f6c784;
+  --series-1: #ff879a; --series-2: #6fdfb7; --series-3: #8dbbff; --playhead: #ffbb71;
+}
+/* 컴포넌트 안의 미디어 쿼리는 계속 사용자의 OS 설정을 따른다. */
+iframe { color-scheme: light dark; }
+
+.ui-theme-picker {
+  width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+  padding:clamp(var(--space-6), 4vw, var(--space-7));
+  font: var(--text-md)/var(--leading-body) var(--font);
+}
+.ui-theme-picker h2 { margin: 0 0 var(--space-6); color: var(--text); font: var(--weight-bold) var(--text-lg)/var(--leading-tight) var(--font); letter-spacing: var(--tracking-title); }
+.ui-theme-choices label { cursor: pointer; }
+.ui-theme-choices .theme-auto { display: flex; align-items: center; justify-content: space-between; min-height: var(--size-touch);
+  padding: var(--space-4) var(--space-5); border-radius: var(--radius-md); background: var(--bg); font-weight: 600; }
+.ui-theme-choices input { margin: 0; padding: 0; width: 15px; height: 15px; flex: none; accent-color: var(--accent); }
+.ui-theme-choices fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(82px, 1fr)); gap: var(--space-4);
+  min-width: 0; padding: 0; margin: var(--space-6) 0 0; border: 0; }
+.ui-theme-choices legend { padding: 0 0 var(--space-3); color: var(--muted); font-size: var(--text-sm); font-weight: 600; }
+.ui-theme-choices .theme-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-4) var(--space-1); align-items: center;
+  padding: var(--space-2) var(--space-2) var(--space-4); font-size: var(--text-md); font-weight: 600; text-indent: 3px; line-height: var(--leading-tight);
+  border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.ui-theme-choices .theme-choice:has(input:checked) { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+.ui-theme-choices .theme-choice input { width: 13px; height: 13px; margin-right: var(--space-1); }
+.theme-sample { position: relative; display: block; grid-column: 1 / -1; height: 45px; border-radius: var(--radius-sm);
+  overflow: hidden; background: linear-gradient(90deg, var(--bg) 25%, var(--panel) 25%); }
+.theme-sample::before, .theme-sample::after { content: ""; position: absolute; border-radius: var(--radius-xs); }
+.theme-sample::before { left: 32%; top: 22%; width: 39%; height: 10px;
+  background: linear-gradient(var(--text) 0 3px, transparent 3px 7px, var(--muted) 7px); }
+.theme-sample::after { left: 32%; bottom: 15%; width: 24%; height: 7px; background: var(--accent); }
+.ui-theme-picker footer { display: flex; justify-content: flex-end; gap: var(--space-4); margin: var(--space-7) 0 0; }
+.ui-theme-picker [role="alert"] { color: var(--danger); }
+@media (max-width: 480px) {
+  .ui-theme-choices fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ui-theme-choices .theme-choice { grid-template-columns: 40px minmax(0, 1fr) auto; min-height: 48px; padding: var(--space-2); }
+  .theme-sample { grid-column: auto; height: 34px; }
+  .ui-theme-picker footer button { min-height: 44px; }
+}

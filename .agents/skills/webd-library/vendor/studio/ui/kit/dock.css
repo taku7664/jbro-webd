@@ -1,0 +1,78 @@
+.dock-chrome,.dock-preview { display:none; }
+@media (min-width:901px) {
+.work.docking { display:block; isolation:isolate; position:relative; overflow:hidden; background:var(--dock-floor); }
+.docking > .panel { display:contents; }
+.docking .panel-head,.docking .tree-heading,.docking .mobile-views { display:none; }
+.docking .dock-chrome { display:contents; }
+.docking > .tree-panel,.docking > .stage-wrap,.docking .pane,.dock-head,.dock-card,.dock-split,.dock-window,.dock-window-size,.docking .dock-preview { position:absolute; box-sizing:border-box; margin:0; }
+.docking > .tree-panel { grid-template-rows:minmax(0,1fr); border:0; }
+.docking > .stage-wrap,.docking .pane { background:var(--panel); }
+.docking [hidden] { display:none !important; }
+/* 묶음 하나 = 머리글 + 본문 = 카드 한 장. 꾸밈은 자리가 아니라 묶음에 붙으므로 어디로 옮기거나 띄워도 같다. */
+.dock-head { display:flex; align-items:center; gap:0; justify-content:space-between; padding-inline:var(--space-1) var(--space-2);
+  background:var(--panel); box-shadow:inset 0 -1px var(--dock-edge); border-radius:var(--radius-lg) var(--radius-lg) 0 0; user-select:none; }
+.docking .dock-body { clip-path:inset(0 round 0 0 var(--radius-lg) var(--radius-lg)); }
+.dock-card { pointer-events:none; border:1px solid var(--dock-edge); border-radius:var(--radius-lg); box-shadow:var(--shadow-raised); }
+.dock-head .tabs.ui-tab-strip { flex:1; min-width:0; align-self:flex-end; background:transparent; box-shadow:none; }
+.dock-head .tabs.ui-tab-strip [role="tab"][aria-selected="true"] { background:var(--secondary); color:var(--muted); }
+.dock-head.is-focused .tabs.ui-tab-strip [role="tab"][aria-selected="true"] { background:var(--selection); color:var(--selection-text); }
+.dock-head .tabs.ui-tab-strip [role="tab"][aria-selected="true"]::after { display:none; }
+.dock-head [role="tab"] { touch-action:none; }
+.dock-float { margin-inline:0; }
+/* 틈은 바닥이 보이는 크기 조절 경계. 올리거나 초점이 가면 가운데 선만 보인다. */
+.dock-split { background:transparent; touch-action:none; }
+.dock-split::before { content:""; position:absolute; border-radius:var(--radius-full); background:transparent; }
+.dock-split[data-axis=x] { cursor:col-resize; }
+.dock-split[data-axis=x]::before { inset:var(--space-4) calc(50% - 1px); }
+.dock-split[data-axis=y] { cursor:row-resize; }
+.dock-split[data-axis=y]::before { inset:calc(50% - 1px) var(--space-4); }
+.dock-split:is(:hover,:focus-visible)::before { background:var(--focus); }
+.dock-split:focus-visible { outline:none; }
+.docking .dock-preview { display:block; pointer-events:none; background:color-mix(in srgb,var(--accent) 15%,transparent); outline:1px dashed var(--accent); outline-offset:-1px; border-radius:var(--radius-sm); }
+.dock-window { background:var(--panel); box-shadow:var(--shadow-overlay); outline:1px solid var(--line); outline-offset:-1px; border-radius:var(--radius-lg); }
+.dock-window-size { cursor:nwse-resize; touch-action:none; background:linear-gradient(135deg,transparent 65%,var(--muted) 67%,transparent 75%); }
+}
+/* 고대비(강제 색상)에서는 배경색이 시스템 색으로 바뀌므로 경계 선과 초점 외곽선을 시스템 강조색으로 되살린다. */
+@media (forced-colors:active) {
+  .dock-split:is(:hover,:focus-visible)::before { background:Highlight; forced-color-adjust:none; }
+  .dock-split:focus-visible { outline:2px solid Highlight; outline-offset:-2px; }
+}
+body.dock-dragging { user-select:none; }
+body.dock-dragging iframe { pointer-events:none; }
+
+.dock-guides { position:absolute; inset:0; pointer-events:none; z-index:var(--z-tooltip); }
+.dock-marker { position:absolute; box-sizing:border-box; border-radius:var(--radius-sm); border:1px solid var(--accent);
+  background:color-mix(in srgb,var(--accent) 27%,var(--panel)); box-shadow:var(--shadow-raised); }
+.dock-marker::after { content:""; position:absolute; inset:5px; border-radius:var(--radius-xs);
+  background:color-mix(in srgb,var(--accent) 70%,var(--panel)); }
+.dock-marker[data-side="left"]::after { right:50%; }
+.dock-marker[data-side="right"]::after { left:50%; }
+.dock-marker[data-side="top"]::after { bottom:50%; }
+.dock-marker[data-side="bottom"]::after { top:50%; }
+.dock-marker.is-over { background:var(--accent); }
+.dock-marker.is-over::after { background:var(--on-accent); }
+
+
+@media (prefers-reduced-motion:no-preference) {
+  .docking .dock-preview {
+    --dock-slide:145ms cubic-bezier(.2,.75,.25,1);
+    transition:left var(--dock-slide), top var(--dock-slide), width var(--dock-slide), height var(--dock-slide),
+      opacity var(--duration-fade) var(--ease-enter), scale var(--duration-fade) var(--ease-enter), display var(--duration-fade) allow-discrete;
+  }
+  .dock-preview[data-side="top"] { transform-origin:center top; }
+  .dock-preview[data-side="bottom"] { transform-origin:center bottom; }
+  .dock-preview[data-side="left"] { transform-origin:left center; }
+  .dock-preview[data-side="right"] { transform-origin:right center; }
+  .dock-guides { transition:opacity var(--duration-fade) var(--ease-enter), display var(--duration-fade) allow-discrete; }
+  .dock-marker { transition:scale var(--duration-fade) var(--ease-enter), opacity var(--duration-fade) var(--ease-enter), background-color var(--duration-fade), box-shadow var(--duration-fade); }
+  .dock-marker.is-over { scale:1.08; box-shadow:var(--shadow-floating); }
+  .dock-marker::after { transition:background-color var(--duration-fade); }
+  .dock-split::before { transition:background-color var(--duration-fade); }
+  .dock-guides[hidden], .dock-preview[hidden] { opacity:0; }
+  .dock-preview[hidden] { scale:.985; }
+  @starting-style {
+    .dock-guides:not([hidden]) { opacity:0; }
+    .dock-marker:not([hidden]) { scale:.85; opacity:0; }
+    .docking .dock-preview:not([hidden]) { opacity:0; scale:.975; }
+  }
+}
